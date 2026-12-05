@@ -9,7 +9,7 @@ availabilityRouter.get('/', (req: Request, res: Response) => {
 });
 
 availabilityRouter.get('/events', (req: Request, res: Response) => {
-  res.send({message: 'tom tomm'});
+  res.send({message: 'tom tomorrow'});
 });
 
 // mount the router on an app
