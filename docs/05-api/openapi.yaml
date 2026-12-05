@@ -1,0 +1,562 @@
+openapi: 3.1.0
+info:
+  title: Railway Booking Demonstration API
+  version: 1.0.0
+  summary: Read-only search over fictional railway demonstration fixtures.
+  description: >-
+    Guest-only MVP API. It does not create reservations, bookings, tickets, or
+    payments and does not call Bangladesh Railway or payment providers.
+    The frontend and this API deploy as separate Vercel projects. The API's
+    production origin and browser routing/CORS policy are not selected.
+    The relative server URL below is the logical contract base path only.
+    SSLCOMMERZ Hosted Checkout is the approved preferred future payment
+    direction; no payment or notification endpoint is part of this contract.
+    Better Auth, MongoDB Atlas, and transactional email are future technology
+    directions only and are not used by the guest-only, database-free MVP.
+    Request dates and schedule times use Asia/Dhaka. Sample fares use BDT (৳).
+    Display names are supplied in English and Bangla.
+servers:
+  - url: /api/v1
+    description: Logical API base path; deployment origin and routing are unresolved
+tags:
+  - name: Journeys
+    description: Read-only search over static fictional journey fixtures.
+paths:
+  /journeys/search:
+    post:
+      operationId: searchDemoJourneys
+      tags:
+        - Journeys
+      summary: Search sample journeys
+      description: >-
+        Returns matching single-train results from static demonstration
+        fixtures. Passenger details and payment data are not accepted.
+        A valid search with no matching fixture returns an empty results array.
+        All dates and local schedule times use Asia/Dhaka. Matching journeys
+        remain in the response even when every sample class has zero seats;
+        those journeys and classes are marked unavailable.
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
+      requestBody:
+        required: true
+        description: JSON body limited to 4 KiB; unknown properties are rejected.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JourneySearchRequest"
+            example:
+              originStationId: demo-origin-id
+              destinationStationId: demo-destination-id
+              travelDate: "2026-12-20"
+      responses:
+        "200":
+          description: Search completed, including when there are no matches.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+              description: Search responses must not be shared-cached.
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JourneySearchResponse"
+              examples:
+                matchingResults:
+                  summary: Matching fictional result
+                  value:
+                    dataMode: DEMONSTRATION
+                    timeZone: Asia/Dhaka
+                    travelDate: "2026-12-20"
+                    results:
+                      - journeyId: demo-journey-id
+                        train:
+                          displayName:
+                            en: Demo Express
+                            bn: "ඩেমো এক্সপ্রেস"
+                          displayNumber: DEMO-01
+                        availabilityStatus: AVAILABLE
+                        origin:
+                          stationId: demo-origin-id
+                          displayName:
+                            en: Dhaka
+                            bn: "ঢাকা"
+                        destination:
+                          stationId: demo-destination-id
+                          displayName:
+                            en: Chattogram
+                            bn: "চট্টগ্রাম"
+                        departure:
+                          localTime: "08:00"
+                          dayOffset: 0
+                        arrival:
+                          localTime: "14:30"
+                          dayOffset: 0
+                        durationMinutes: 390
+                        classes:
+                          - classCode: DEMO-CLASS
+                            displayName:
+                              en: Sample class
+                              bn: "নমুনা শ্রেণি"
+                            sampleFare:
+                              amount: "500.00"
+                              currencyCode: BDT
+                              currencySymbol: "৳"
+                            sampleAvailability:
+                              status: AVAILABLE
+                              sampleSeats: 42
+                noResults:
+                  summary: No sample fixture matches the search
+                  value:
+                    dataMode: DEMONSTRATION
+                    timeZone: Asia/Dhaka
+                    travelDate: "2026-12-20"
+                    results: []
+                zeroAvailability:
+                  summary: Matching train with no sample seats available
+                  value:
+                    dataMode: DEMONSTRATION
+                    timeZone: Asia/Dhaka
+                    travelDate: "2026-12-20"
+                    results:
+                      - journeyId: demo-journey-unavailable
+                        train:
+                          displayName:
+                            en: Demo Express
+                            bn: "ডেমো এক্সপ্রেস"
+                          displayNumber: DEMO-02
+                        availabilityStatus: UNAVAILABLE
+                        origin:
+                          stationId: demo-origin-id
+                          displayName:
+                            en: Dhaka
+                            bn: "ঢাকা"
+                        destination:
+                          stationId: demo-destination-id
+                          displayName:
+                            en: Sylhet
+                            bn: "সিলেট"
+                        departure:
+                          localTime: "08:00"
+                          dayOffset: 0
+                        arrival:
+                          localTime: "15:00"
+                          dayOffset: 0
+                        durationMinutes: 420
+                        classes:
+                          - classCode: DEMO-CLASS
+                            displayName:
+                              en: Sample class
+                              bn: "নমুনা শ্রেণি"
+                            sampleFare:
+                              amount: "700.00"
+                              currencyCode: BDT
+                              currencySymbol: "৳"
+                            sampleAvailability:
+                              status: UNAVAILABLE
+                              sampleSeats: 0
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+components:
+  parameters:
+    RequestId:
+      name: X-Request-ID
+      in: header
+      required: false
+      description: >-
+        Optional opaque request correlation value. Do not include personal data.
+        This is not an idempotency key.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+        pattern: "^[A-Za-z0-9._:-]+$"
+  headers:
+    RequestId:
+      description: Server-generated or validated request correlation identifier.
+      schema:
+        type: string
+  responses:
+    BadRequest:
+      description: Malformed JSON, invalid request framing, or malformed X-Request-ID.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: about:blank
+            title: Bad Request
+            status: 400
+            code: MALFORMED_JSON
+    PayloadTooLarge:
+      description: Request body exceeds 4 KiB.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    UnsupportedMediaType:
+      description: Only application/json requests are accepted.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    UnprocessableEntity:
+      description: >-
+        Request fields or search invariants are invalid, or a station identifier
+        is not in the demonstration catalog.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: about:blank
+            title: Invalid search
+            status: 422
+            code: INVALID_SEARCH
+            errors:
+              - field: destinationStationId
+                code: STATIONS_MUST_DIFFER
+    RateLimited:
+      description: >-
+        Rate limit exceeded. Proposed initial limit is 60 requests per minute
+        per source IP with a burst of 20; Retry-After gives the retry interval.
+      headers:
+        Retry-After:
+          description: Number of seconds before retrying, when known.
+          schema:
+            type: integer
+            minimum: 0
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    InternalError:
+      description: Unexpected internal failure; details are not exposed.
+      headers:
+        X-Request-ID:
+          $ref: "#/components/headers/RequestId"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    Unavailable:
+      description: Application or demonstration fixture catalog is temporarily unavailable.
+      headers:
+        Retry-After:
+          description: Suggested retry delay in seconds, when known.
+          schema:
+            type: integer
+            minimum: 0
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+  schemas:
+    JourneySearchRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - originStationId
+        - destinationStationId
+        - travelDate
+      properties:
+        originStationId:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Opaque identifier from the static demonstration station catalog.
+        destinationStationId:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Opaque identifier from the static demonstration station catalog.
+        travelDate:
+          type: string
+          format: date
+          description: Journey departure calendar date interpreted in Asia/Dhaka.
+    JourneySearchResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - dataMode
+        - timeZone
+        - travelDate
+        - results
+      properties:
+        dataMode:
+          type: string
+          const: DEMONSTRATION
+          description: Identifies all returned schedule/fare/availability values as fictional demo data.
+        timeZone:
+          type: string
+          const: Asia/Dhaka
+          description: IANA timezone used for the requested journey date and local schedule times.
+        travelDate:
+          type: string
+          format: date
+          description: Echo of the requested departure calendar date in Asia/Dhaka.
+        results:
+          type: array
+          description: Complete bounded fixture result set; MVP search is not paginated.
+          items:
+            $ref: "#/components/schemas/DemoJourney"
+    DemoJourney:
+      type: object
+      additionalProperties: false
+      required:
+        - journeyId
+        - train
+        - origin
+        - destination
+        - availabilityStatus
+        - departure
+        - arrival
+        - durationMinutes
+        - classes
+      properties:
+        journeyId:
+          type: string
+          minLength: 1
+          description: Opaque fixture identifier; not a booking or ticket number.
+        train:
+          $ref: "#/components/schemas/DemoTrain"
+        availabilityStatus:
+          type: string
+          enum:
+            - AVAILABLE
+            - UNAVAILABLE
+          description: >-
+            AVAILABLE when at least one class has sampleSeats greater than zero;
+            otherwise UNAVAILABLE. This is sample data, not live inventory.
+        origin:
+          $ref: "#/components/schemas/DemoStation"
+        destination:
+          $ref: "#/components/schemas/DemoStation"
+        departure:
+          $ref: "#/components/schemas/ScheduledDeparture"
+        arrival:
+          $ref: "#/components/schemas/ScheduledArrival"
+        durationMinutes:
+          type: integer
+          minimum: 0
+          description: Fictional scheduled elapsed duration in minutes.
+        classes:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/DemoClass"
+    DemoTrain:
+      type: object
+      additionalProperties: false
+      required:
+        - displayName
+        - displayNumber
+      properties:
+        displayName:
+          $ref: "#/components/schemas/LocalizedName"
+        displayNumber:
+          type: string
+          minLength: 1
+          description: Fixture display number; not an official primary identifier.
+    DemoStation:
+      type: object
+      additionalProperties: false
+      required:
+        - stationId
+        - displayName
+      properties:
+        stationId:
+          type: string
+          minLength: 1
+          description: Opaque fixture identifier; not an official station code.
+        displayName:
+          $ref: "#/components/schemas/LocalizedName"
+    LocalizedName:
+      type: object
+      additionalProperties: false
+      required:
+        - en
+        - bn
+      properties:
+        en:
+          type: string
+          minLength: 1
+          description: English fixture display name.
+        bn:
+          type: string
+          minLength: 1
+          description: Bangla fixture display name.
+      description: Both values are returned so the client can switch language without another search.
+    ScheduledDeparture:
+      type: object
+      additionalProperties: false
+      required:
+        - localTime
+        - dayOffset
+      properties:
+        localTime:
+          type: string
+          pattern: "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+          description: Scheduled departure wall-clock time in Asia/Dhaka.
+        dayOffset:
+          type: integer
+          const: 0
+          description: Departure occurs on the requested travelDate in Asia/Dhaka.
+    ScheduledArrival:
+      type: object
+      additionalProperties: false
+      required:
+        - localTime
+        - dayOffset
+      properties:
+        localTime:
+          type: string
+          pattern: "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+          description: Scheduled arrival wall-clock time in Asia/Dhaka.
+        dayOffset:
+          type: integer
+          minimum: 0
+          description: Calendar days after the journey's requested travelDate.
+    DemoClass:
+      type: object
+      additionalProperties: false
+      required:
+        - classCode
+        - displayName
+        - sampleFare
+        - sampleAvailability
+      properties:
+        classCode:
+          type: string
+          minLength: 1
+          description: Fictional fixture class key, not an official class code.
+        displayName:
+          $ref: "#/components/schemas/LocalizedName"
+        sampleFare:
+          $ref: "#/components/schemas/DemoMoney"
+        sampleAvailability:
+          $ref: "#/components/schemas/DemoAvailability"
+    DemoMoney:
+      type: object
+      additionalProperties: false
+      required:
+        - amount
+        - currencyCode
+        - currencySymbol
+      properties:
+        amount:
+          type: string
+          pattern: "^[0-9]+(?:\\.[0-9]{1,2})?$"
+          description: Decimal sample amount encoded as a string to avoid floating-point ambiguity.
+        currencyCode:
+          type: string
+          const: BDT
+          description: Owner-approved currency; the amount remains fictional.
+        currencySymbol:
+          type: string
+          const: "৳"
+          description: Display symbol for BDT sample fares.
+    DemoAvailability:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+        - sampleSeats
+      properties:
+        status:
+          type: string
+          enum:
+            - AVAILABLE
+            - UNAVAILABLE
+          description: Must be AVAILABLE exactly when sampleSeats is greater than zero.
+        sampleSeats:
+          type: integer
+          minimum: 0
+          description: Fictional fixture count; not live inventory and not reservable.
+      oneOf:
+        - properties:
+            status:
+              const: UNAVAILABLE
+            sampleSeats:
+              const: 0
+        - properties:
+            status:
+              const: AVAILABLE
+            sampleSeats:
+              type: integer
+              minimum: 1
+    Problem:
+      type: object
+      description: RFC 9457 Problem Details with a stable application error code.
+      required:
+        - type
+        - title
+        - status
+        - code
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+          description: Generic, safe-to-display explanation; no stack or internal data.
+        instance:
+          type: string
+          format: uri-reference
+        code:
+          type: string
+          enum:
+            - MALFORMED_JSON
+            - INVALID_REQUEST_ID
+            - REQUEST_TOO_LARGE
+            - UNSUPPORTED_MEDIA_TYPE
+            - INVALID_SEARCH
+            - RATE_LIMITED
+            - INTERNAL_ERROR
+            - SERVICE_UNAVAILABLE
+          description: Stable machine-readable application code.
+        traceId:
+          type: string
+          description: Correlation identifier for support; contains no passenger data.
+        errors:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - code
+            properties:
+              field:
+                type: string
+              code:
+                type: string
+                enum:
+                  - REQUIRED
+                  - INVALID_DATE
+                  - INVALID_STATION
+                  - STATIONS_MUST_DIFFER
+                  - UNKNOWN_PROPERTY
+              message:
+                type: string
+                description: Safe validation message, localizable by the client.

@@ -1,0 +1,210 @@
+# REST API Specification
+
+## Status and scope
+
+Stage 5 API contract updated to reflect the approved technology baseline: the Next.js frontend and TypeScript API are separate Vercel projects. It preserves the approved guest-only demonstration MVP: static fictional data, single-train search, no authentication, no persistence, no reservation, no payment, and no ticket issuance. This documentation does not authorize implementation.
+
+The Stage 3/4 future MongoDB booking model is not exposed as an MVP API. SSLCOMMERZ Hosted Checkout is the approved preferred future payment direction, but this does not change the guest-only scope or authorize integration. Booking/hold/payment/refund operations and payment notifications remain outside the MVP API; merchant onboarding, business rules, callback authentication, and verification details are unresolved.
+
+The normative machine-readable contract is [OpenAPI 3.1](openapi.yaml).
+
+## API conventions
+
+- **Base path:** `/api/v1`, a logical API contract path. The API deployment origin and browser routing are undecided.
+- **Media type:** request and response JSON use `application/json`; errors use `application/problem+json` following RFC 9457, extended with a stable application `code`.
+- **Transport:** HTTPS in deployed environments.
+- **Authentication/authorization:** none. The sole endpoint is public, read-only search over static fixtures. No cookies, user accounts, roles, or server sessions are introduced.
+- **Passenger data:** no passenger details, payment credentials, or booking state are accepted by or returned from this API. The approved demonstration review remains client-side.
+- **Identifiers:** request station IDs and response journey/service IDs are opaque demonstration identifiers, not official Bangladesh Railway codes or ticket numbers.
+- **Station choices:** the frontend must provide bounded origin/destination choices without another API endpoint. Its static choice catalog must use the same opaque station IDs as the API fixtures; the canonical source and build-time synchronization method remain undecided (`MI-021`).
+- **Demo labeling:** every successful response identifies its dataset as `DEMONSTRATION`; the UI remains responsible for showing the approved disclosure text and clearly labeling fare/availability values.
+- **Timezone:** `Asia/Dhaka`. Request travel dates are calendar dates in this timezone; returned schedule times are local wall-clock values in the same timezone.
+- **Currency:** sample fares use `BDT` and the display symbol `৳`. Values remain fictional demonstration data, not current fares.
+- **Localized names:** train, station, and class display names include both `en` and `bn` values; the client chooses the active language without another search request.
+- **Zero availability:** include matching trains even when all classes have zero sample seats, mark the journey `UNAVAILABLE`, and mark each zero-count class `UNAVAILABLE`; clients must not allow selection of an unavailable class.
+- **Caching:** search responses should return `Cache-Control: no-store`. They are request-specific and must not be shared-cached.
+- **Versioning:** breaking contract changes require a new versioned base path. Additive response changes remain subject to client compatibility review.
+
+### Separate-project deployment boundary
+
+The API is deployed from a separate Vercel project. `/api/v1` is the logical contract base path; it does not select a production hostname or establish that browser calls are same-origin. Before implementation, choose either direct browser-to-API requests with an exact environment-specific CORS allowlist, or a same-origin server-side proxy. Define production and preview origins separately. Do not use wildcard credentialed CORS. No auth cookie is used by the MVP.
+
+## Endpoint inventory
+
+| Method and path | Purpose | MVP |
+|---|---|---|
+| `POST /api/v1/journeys/search` | Search static fixtures by origin, destination, and travel date. | Included |
+
+No endpoint is defined for account management, booking, seat holds, payment initiation, payment callbacks/IPN/webhooks, ticket issuance, cancellation, refunds, admin data editing, or live Railway integration. The OpenAPI document remains search-only; no gateway endpoint is being added. The TypeScript API framework/runtime and API public origin remain undecided.
+
+## `POST /api/v1/journeys/search`
+
+### Request
+
+```json
+{
+  "originStationId": "demo-dhaka-id",
+  "destinationStationId": "demo-chattogram-id",
+  "travelDate": "2026-12-20"
+}
+```
+
+All fields are required. Station IDs refer only to the fixture catalog. They are opaque internal demo identifiers and must not be inferred from station names or presented as official codes. `travelDate` is an ISO 8601 calendar date interpreted in `Asia/Dhaka`.
+
+The API rejects unknown properties to avoid accidentally accepting passenger details or future booking fields. Origin and destination must differ. The request contains no passenger count, class selection, name, contact information, or payment data.
+
+### Successful response
+
+`200 OK` returns all matching single-train fixture results. A valid search with no matching fixture returns `200 OK` with an empty `results` array; it is not an API error and does not imply live unavailability.
+
+```json
+{
+  "dataMode": "DEMONSTRATION",
+  "timeZone": "Asia/Dhaka",
+  "travelDate": "2026-12-20",
+  "results": [
+    {
+      "journeyId": "demo-journey-id",
+      "train": {
+        "displayName": {
+          "en": "Demo Express",
+          "bn": "ডেমো এক্সপ্রেস"
+        },
+        "displayNumber": "DEMO-01"
+      },
+      "availabilityStatus": "AVAILABLE",
+      "origin": {
+        "stationId": "demo-origin-id",
+        "displayName": {
+          "en": "Dhaka",
+          "bn": "ঢাকা"
+        }
+      },
+      "destination": {
+        "stationId": "demo-destination-id",
+        "displayName": {
+          "en": "Chattogram",
+          "bn": "চট্টগ্রাম"
+        }
+      },
+      "departure": {
+        "localTime": "08:00",
+        "dayOffset": 0
+      },
+      "arrival": {
+        "localTime": "14:30",
+        "dayOffset": 0
+      },
+      "durationMinutes": 390,
+      "classes": [
+        {
+          "classCode": "DEMO-CLASS",
+          "displayName": {
+            "en": "Sample class",
+            "bn": "নমুনা শ্রেণি"
+          },
+          "sampleFare": {
+            "amount": "500.00",
+            "currencyCode": "BDT",
+            "currencySymbol": "৳"
+          },
+          "sampleAvailability": {
+            "status": "AVAILABLE",
+            "sampleSeats": 42
+          }
+        }
+      ]
+    }
+  ]
+}
+```
+
+Values above are schema examples only and are not approved sample schedules, train identities, classes, fares, or availability. Currency is fixed to BDT by the owner; fare amounts remain fictional. `sampleAvailability` is a static fixture value, not calculated from a database or reservation inventory. Include a class with zero sample seats as `UNAVAILABLE`. Set a journey's `availabilityStatus` to `AVAILABLE` if at least one class has a positive sample count, otherwise `UNAVAILABLE`; clients must disable selection for zero-count classes and must not treat a sample count as reservable inventory.
+
+`localTime` is a scheduled wall-clock time in `HH:mm` form in `Asia/Dhaka`. Departure `dayOffset` is always zero because `travelDate` is the local departure date; arrival `dayOffset` indicates the number of calendar days after that date and supports overnight arrival. English and Bangla names are both required fixture fields. Display names remain fictional/sample content and are not official identifiers.
+
+### Validation and errors
+
+Errors use a Problem Details object with a stable `code` and optional field-level error list. Do not include raw request bodies, passenger data, stack traces, fixture internals, or secrets in error responses or logs. Validate `Content-Type`, JSON syntax, body size (maximum 4 KiB), optional `X-Request-ID` syntax, required fields, ISO calendar-date validity, station IDs, and origin/destination inequality before fixture lookup.
+
+| Status | When returned |
+|---|---|
+| `200` | Search completed, including an empty results array. |
+| `400` | Malformed JSON, invalid request framing, or malformed `X-Request-ID`. |
+| `413` | Request body exceeds 4 KiB. |
+| `415` | Unsupported content type; only JSON is accepted. |
+| `422` | Missing/invalid field, invalid calendar date, identical origin/destination, or station ID not present in the demo catalog. A valid but unsupported route/date with known stations returns `200` and no results. |
+| `429` | Edge/API rate limit exceeded; include `Retry-After` when available. |
+| `500` | Unexpected internal error; response contains only a generic message and trace identifier. |
+| `503` | Application temporarily unavailable or fixture catalog cannot be loaded safely. |
+
+`401 Unauthorized` and `403 Forbidden` are not expected for the public MVP endpoint. If auth is introduced later, it requires a new requirements and API review.
+
+### Pagination
+
+The MVP fixture set is intentionally bounded, so the endpoint returns the complete matching list and has no pagination parameters or cursor. Add cursor pagination only if real data volumes and stable sort semantics justify it. Do not add a page/limit contract that implies a live production timetable.
+
+### Idempotency and retries
+
+Search is read-only and has no side effects; it requires no `Idempotency-Key`. Retrying the same request against the same fixture version returns the same result set. A client may supply a syntactically restricted `X-Request-ID` for correlation, but it is not an idempotency key and must contain no personal data. The server may generate the ID when absent.
+
+Any later command that creates a hold, booking, payment intent, or refund must use a separately approved design, a scoped idempotency key, unique local constraints, and replay-safe state transitions. For future SSLCOMMERZ use, generate and persist a unique merchant transaction/refund identity before calling the provider; do not assume the provider makes duplicate initiation/refund requests idempotent. No such command is part of this API.
+
+### Rate limiting
+
+Because search is unauthenticated, apply an edge/API token bucket per source IP, with a global overload guard. Proposed initial limit: **60 requests per minute per IP, burst up to 20**. Treat these as application-abuse controls, not railway purchase limits; verify/tune them under load testing and account for shared NAT/mobile carrier networks before deployment. Return `429` with `Retry-After` seconds. Derive the client IP from the hosting ingress or a correctly configured trusted proxy; never trust a client-supplied `X-Forwarded-For` value directly.
+
+## Authentication and authorization
+
+No authentication or authorization applies to the MVP API. Search reads public fictional fixtures, and passenger/review state remains in the browser. Do not issue session cookies or add roles for this endpoint. Better Auth is selected for future authentication only; its placement in the two-project topology, server-side session storage, and cookie/CORS/CSRF policy remain unresolved. Future user accounts or administrative fixture editing require separate authorization requirements and API design.
+
+## Payment webhook verification
+
+There is **no payment notification/IPN endpoint in the MVP or this OpenAPI document**. Adding one would violate the current no-payment scope. SSLCOMMERZ Hosted Checkout is the approved preferred future direction only; the requirements below are design notes, not an endpoint contract or implementation approval.
+
+If real payment is approved in a later stage, define a provider-specific contract and API changes in a new approval cycle before adding any path. The current SSLCOMMERZ integration guide documents an IPN HTTP POST followed by a server-side Order/Transaction Validation API call. The reviewed public guide does not document an IPN HMAC/raw-body signature scheme; do not invent one. Obtain current merchant-specific documentation and confirm callback authentication before integration. Future verification requirements:
+
+- Treat the IPN body and all browser return parameters as untrusted notifications. Use the provider's server-side transaction-validation API to establish authoritative status; verify the selected contract's signature mechanism if one is documented, but never assume one.
+- Match the verified merchant/store, `tran_id`, internal booking/payment attempt, exact amount and currency (`BDT` for this product), provider transaction references, and expected state before applying a transition.
+- Persist a unique local payment attempt and merchant transaction identity before session initiation. Use a scoped local idempotency key. A timeout is ambiguous: query/reconcile the existing transaction before retrying; do not create a replacement attempt blindly.
+- Since a stable IPN event identifier is not established by the public guide, deduplicate using verified transaction/reference and conditional state transitions. If the current contract provides a stable event ID, persist it under a unique constraint too.
+- Do not trust browser redirects as payment confirmation. Process verified events with a short database transaction; payment network calls must not run inside that transaction.
+- A late success after an expired/released hold must enter reconciliation; it must not automatically reclaim or confirm inventory.
+- Redact credentials, any signatures if specified, payment data, passenger values, and raw callback bodies from logs. IP allowlisting may supplement the provider's documented validation mechanism but is not a substitute.
+- Acknowledge the notification according to the provider contract only after durable receipt/queueing for idempotent processing; retry and acknowledgement behavior must be confirmed before integration.
+- For any separately approved refund flow, create a unique merchant refund identity and local record, distinguish refund request acceptance/processing from final settlement, and verify final status via the provider refund-query operation. Refund eligibility, partial-refund rules, and authorization remain owner decisions.
+- Reconcile pending/unknown transactions and refunds against provider validation/query results and merchant reporting records. Mismatches never become success through fallback; keep them pending/reconciliation-required for authorized resolution.
+
+## Traceability to approved requirements
+
+| Requirement | API/design treatment |
+|---|---|
+| `R-F-002` to `R-F-004` | Search input and fixture-only single-train matching. |
+| `R-F-005` to `R-F-006` | Result shape includes train, endpoints, times, duration, sample classes/fares/availability, and demo mode. |
+| `R-F-007` to `R-F-010` | Passenger fields and final review remain client-side; no booking/payment/ticket endpoint. |
+| `R-F-011` to `R-F-012` | API accepts no passenger or payment details and persists nothing. |
+| `R-F-015` | Opaque journey/service identifiers and versioned API path leave future extension possible without promising multi-train MVP results. |
+| `R-F-017` | No-result search is `200` with `results: []`. |
+| `R-NF-005` and `R-NF-008` | Fixture-only response, no external Railway/payment request, explicit demonstration marker. |
+| `R-TC-004` | No segment inventory, hold, booking, payment, cancellation, or refund rule is implemented by this API. |
+
+## Open decisions before implementation
+
+1. Approved fictional train names/numbers, station display names in both languages, and intermediate-stop content (`MI-003`, `MI-004`, `MI-008`).
+2. Supported travel-date range and fixture-version policy (`MI-004`, `MI-005`); timezone is approved as `Asia/Dhaka`.
+3. Sample class vocabulary and exact fare values; currency is approved as BDT/৳. Zero-availability behavior is approved as unavailable.
+4. Validate the proposed 60/minute per-IP, burst-20 limit against hosting, load tests, and shared-NAT usage.
+5. SSLCOMMERZ Hosted Checkout is the approved preferred future payment direction, but merchant onboarding, current API version, callback authentication/signature behavior, server-side validation/retry guarantees, refund semantics, settlement/risk terms, and reconciliation ownership remain unresolved. Any future booking, payment, passenger data, notification endpoint, or transaction endpoint requires separate approval; it is not an API omission to fill by assumption.
+6. Select the backend API framework/runtime, production/preview API origins, and direct-CORS versus same-origin-proxy routing before implementation. Better Auth, Atlas, email, and payment remain outside the current MVP.
+
+## References
+
+- [OpenAPI Specification 3.1.0](https://spec.openapis.org/oas/v3.1.0.html)
+- [RFC 9457: Problem Details for HTTP APIs](https://www.rfc-editor.org/rfc/rfc9457.html)
+- [Next.js Route Handlers](https://nextjs.org/docs/app/getting-started/route-handlers)
+- [Vercel Node.js Functions](https://vercel.com/docs/functions/runtimes/node-js) — TypeScript API runtime options; framework/runtime not selected.
+- [Vercel CORS guidance](https://vercel.com/kb/guide/how-to-enable-cors) — direct cross-origin calls require deliberate response headers; a server-side proxy is an alternative.
+- [Vercel Services](https://vercel.com/docs/services) — reference for Vercel multi-service deployment; this project uses the owner-selected separate-project topology.
+- [Better Auth session management](https://better-auth.com/docs/concepts/session-management) — future session behavior; no auth contract is included here.
+- [SSLCOMMERZ Integration API v4](https://developer.sslcommerz.com/doc/v4/) — session initiation, IPN, transaction validation, and refund operations; confirm current merchant-specific contract details before implementation.
+- [SSLCOMMERZ FAQ](https://sslcommerz.com/faq/) — merchant reporting/refund information; not a project cancellation or refund policy.

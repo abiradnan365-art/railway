@@ -1,0 +1,266 @@
+# System Architecture
+
+## Status
+
+Architecture updated to reflect the project owner's approved technology baseline: Next.js + TypeScript + shadcn/ui frontend, a separate TypeScript API, two Vercel projects, MongoDB Atlas, Better Auth, SSLCOMMERZ Hosted Checkout, and transactional email. This records technology direction only; it does not authorize implementation, dependencies, infrastructure, or a change to the guest-only, database-free, no-payment MVP. Detailed session, email-provider, API-routing, and payment-verification designs remain unresolved.
+
+## Architecture summary
+
+| Area | MVP recommendation |
+|---|---|
+| Application shape | Next.js + TypeScript + shadcn/ui frontend and a separate TypeScript API, deployed as two Vercel projects |
+| User access | Guest-only; no authentication, role management, or authorization enforcement |
+| Search data | Static, fictional fixtures served by the API for the three approved corridors |
+| Persistence | No database for the MVP; MongoDB Atlas is the selected future persistence platform |
+| Passenger details | Keep only in browser memory during the flow; do not send to the app server, logs, analytics, cookies, or browser storage |
+| Authentication and email | Better Auth and provider-neutral transactional email are future technology choices; no MVP accounts, sessions, or email |
+| Payments and Railway | No MVP integration or payment flow; SSLCOMMERZ Hosted Checkout is the approved future gateway direction |
+| Caching | CDN/browser caching for immutable versioned assets; no application caching for search or passenger data |
+| File storage | None for the MVP |
+| Deployment | Separate frontend and API Vercel projects; domains, regions, API routing, CORS, and project configuration remain open |
+| MVP infrastructure | No Redis, queue, or background-job infrastructure |
+| Future extension | Isolate journey-data access behind a narrow source boundary; model an itinerary as ordered legs so later sources and multi-train journeys can be added without implementing them now |
+
+This architecture deliberately does not create booking, seat-inventory, payment, account, or ticket services: the approved MVP does not perform those operations.
+
+## Approved system roles and access boundaries
+
+The project recognizes three product roles for future authorization design. Defining these roles does **not** add accounts, authentication, role management, or dashboards to the MVP. In the MVP, the Passenger experience is available as a guest with no authenticated principal; Operator and Admin have no application access.
+
+| Role | MVP status | Responsibilities and approved future permissions | Explicit boundary |
+|---|---|---|---|
+| **Passenger** | Guest-only flow; no login or stored account. | Search supported sample journeys, compare train/class details, choose a listed available sample class, enter only approved demo fields, and review the journey. | No real seat assignment, reservation, payment, ticket, cancellation, refund, or access to operator/admin controls. Sample availability is not live or reservable. |
+| **Operator** | Conceptual role documented; no assigned operator accounts or management UI in MVP. | Within an assigned operator scope, manage that operator's train schedules, fares, and availability: view, create, revise, and submit/publish changes under a future approval/audit workflow. | Cannot manage users, operators, global configuration, another operator's data, passenger identity details, payment credentials, or bookings by default. Cannot create claims of official affiliation or live Railway integration without authorization. |
+| **Admin** | Conceptual role documented; no admin accounts or management UI in MVP. | Manage user and Operator accounts, role assignment/deactivation, operator-to-user scope, and explicitly allowlisted system configuration. | No implicit access to passenger PII, payment credentials, booking/seat inventory, or editing operator schedules/fares; these require separate, explicit permissions and audit controls. No self-granted privilege escalation. |
+
+Future authorization should default to deny and least privilege. Operator writes must be scoped server-side to the assigned operator, not trusted from a submitted operator ID. Admin identity/role changes and configuration changes should be auditable, protected against self-escalation, and require stronger authentication appropriate to the eventual threat model. The exact approval/publishing workflow, admin configuration allowlist, delegation, and exceptional access remain future requirements; these are not silently assumed by the MVP.
+
+Operator/Admin-managed production data is distinct from the current static fictional fixtures. Future management capability must not make the MVP appear connected to Bangladesh Railway, convert demo values into live data, or relax the project's independent-product disclosure.
+
+## Future booking/inventory design recommendation
+
+The following is a proposed future-state baseline for owner approval, not a Bangladesh Railway policy and not part of MVP implementation:
+
+- **Inventory scope:** reserve a physical seat for the entire dated train run. Do not reuse the seat for non-overlapping journey segments until a reliable, authorized source and approved policy establish segment reuse. This is conservative and may understate availability, but avoids introducing undocumented seat-reuse behavior.
+- **Seat assignment:** the application/service assigns a seat from the selected class; the passenger does not select a coach/seat in the first transactional design. If an authorized operator integration later owns allocation, that source is authoritative and this service must not maintain competing inventory.
+- **Availability:** count in-service seats in the selected class whose service-run occupancy is unclaimed. The result is a momentary estimate; the hold transaction rechecks and claims inventory atomically.
+- **Concurrency:** one active occupancy claim per `(serviceRunId, seatId)`, enforced with a MongoDB unique index. Create the booking hold and all selected-seat claims in one transaction. Duplicate claim is a conflict, not a success or a reason for unbounded retries.
+- **Hold:** proposed initial duration is 10 minutes from successful hold commit, with no silent extension on retries. This is an engineering proposal only; confirm it against an eventual payment-provider deadline and approve before implementation. Expiry is enforced by conditional state transition and claim release, not by TTL deletion.
+- **Lifecycle:** keep booking state separate from payment-attempt state. A verified payment can confirm only a live hold. A late successful payment after expiry enters reconciliation; it must not reclaim or confirm a seat already released.
+- **Identifiers:** use immutable internal IDs as primary identifiers. Keep source-scoped external station/service IDs as optional mappings with provenance and effective dates. Do not use station labels or train numbers alone as database keys; no stable current official identifier catalogue/API was verified.
+- **Passenger data:** MVP persists none. For a future real booking, propose per-passenger name only if required by the authorized provider; add passenger category only if fare/eligibility requires it; collect one booking-level contact method only if required for delivery/notifications. Do not collect NID/passport, birth date, address, gender, or payment credentials by default. Exact mandatory fields must come from an authorized current contract and privacy/legal review.
+- **Retention:** no retention period is invented. Keep passenger details separate/restricted and delete or anonymize after the approved operational/legal need ends; retain booking/payment evidence only for a documented legal, accounting, or dispute purpose. Define backup expiry and deletion behavior before persistence.
+
+These recommendations favor fail-closed inventory correctness and data minimization over maximum seat utilization or convenience. They remain pending approval because official Bangladesh Railway seat reuse, passenger-field, payment, and retention policies are not established in the research record.
+
+## C4 system context
+
+The independent demonstration is used by a guest passenger. Bangladesh Railway and payment services are shown as relevant external systems but have **no connection** to the MVP. All schedule, fare, and availability values are static fictional demonstration data.
+
+```mermaid
+C4Context
+    title System Context - Railway Booking Demonstration
+    Person(passenger, "Guest passenger", "Searches a sample corridor, enters approved demo details, and reviews the journey.")
+    System(demo, "Independent Railway Booking Demonstration", "Displays fictional schedules, fares, and availability; ends at final review.")
+    System_Ext(railway, "Bangladesh Railway", "Real-world operator and reference domain; not affiliated or integrated.")
+    System_Ext(payment, "SSLCOMMERZ", "Approved preferred future gateway direction; no MVP connection.")
+    Rel(passenger, demo, "Uses", "HTTPS")
+```
+
+Bangladesh Railway and SSLCOMMERZ have no relationships/flows to the demonstration system in the diagram because the MVP must not call them.
+
+## C4 container diagram
+
+The frontend and API are separate deployables and separate Vercel projects. The Next.js frontend owns presentation; the TypeScript API owns the read-only search contract and bundled fixtures. The API framework/runtime is not yet selected. The MVP has no database, authentication, payment, or email connection. Future platform choices are shown as future-only boundaries.
+
+```mermaid
+C4Container
+    title Container Diagram - Railway Booking Demonstration
+    Person(passenger, "Guest passenger", "Uses the journey search and final-review flow.")
+    System_Boundary(demo, "Independent Railway Booking Demonstration") {
+        Container(browser, "Passenger web UI", "Browser", "Search, journey/class selection, bilingual forms, passenger-detail state, and final review.")
+        Container(frontend, "Frontend", "Next.js + TypeScript + shadcn/ui; Vercel Project 1", "Passenger UI and rendering; does not own journey-search business logic.")
+        Container(api, "Journey API", "TypeScript API; Vercel Project 2", "Public read-only search contract and fixture-backed search. API framework/runtime remains undecided.")
+        ContainerDb(fixtures, "Static fictional journey fixtures", "Read-only data bundled with the API project", "Three approved corridors; fictional schedules, fares, classes, and availability.")
+    }
+    System_Ext(atlas, "MongoDB Atlas", "Selected future database platform; no MVP connection.")
+    System_Ext(email, "Transactional email provider", "Future only; provider not selected.")
+    System_Ext(payment, "SSLCOMMERZ Hosted Checkout", "Approved preferred future payment direction; no MVP connection.")
+    Rel(passenger, browser, "Uses", "Browser")
+    Rel(browser, frontend, "Loads UI", "HTTPS")
+    Rel(frontend, api, "Submits route/date search; direct-origin or proxy routing remains undecided", "HTTPS")
+    Rel(api, fixtures, "Reads matching fixtures", "In-process, read-only")
+    Rel_D(api, atlas, "Future persistence only; not connected in MVP", "TLS")
+    Rel_D(api, email, "Future transactional messages only", "HTTPS")
+    Rel_D(api, payment, "Future hosted checkout only", "HTTPS")
+```
+
+The fixture catalog is packaged with the API project, not an independently deployed database. Passenger details remain in browser memory and are not sent to the API. Better Auth is a selected future authentication library, not a separately hosted identity provider; its placement and session topology are unresolved.
+
+## Component responsibilities
+
+| Component/module | Responsibility | MVP boundary |
+|---|---|---|
+| Passenger UI | Accessible, mobile-first screens; journey search; selection; approved passenger fields; final review; demo disclosures. | Next.js frontend using shadcn/ui components where appropriate. Components still require project-level accessibility and localization review. |
+| Localization | English default, Bangla/English message catalogs, language switcher, preserving current form state during a language change. | Fixed UI strings are translated. Train/station names and the reviewed Bangla final notice remain content decisions. |
+| Journey search API | Validate origin, destination, and date; call the search module; return matching sample results. | Separate TypeScript API project; read-only, receives no passenger details, and never calls Railway. Public origin and frontend routing are unresolved. |
+| Journey search module | Apply the approved single-train matching rules to a date and ordered stop list; return zero or more results. | No seat allocation, booking hold, availability guarantee, or multi-train routing. |
+| Journey data-source boundary | Narrow read-only contract for retrieving candidate journeys. | Implemented by the static fixture catalog only. Future external adapters are not implemented. |
+| Static fixture catalog | Hold versioned, fictional route, train labels, schedule times, classes, sample fares, and sample availability. | Bundled with the API project; changes require review and demo labels; no scraping or live synchronization. |
+| Final-review state | Keep selected journey and the approved passenger-detail fields in temporary browser memory; render the exact notice. | No booking command, database write, payment request, ticket generation, or server-side persistence. |
+| Shared cross-cutting policies | Demo labeling, input validation, locale handling, privacy-safe logging, response/cache behavior. | No sensitive passenger or payment details in logs, telemetry, cookies, or persistent browser storage. |
+| Future authentication | Better Auth is the selected library direction; server-side identity and role checks must preserve ADR-0014's opaque-session/BFF principles. | No auth routes, sessions, or role enforcement in MVP. Library placement, session storage, and browser/API boundary remain unresolved. |
+
+The future data-source boundary is intentionally narrow. It is not a generic plugin framework and does not authorize or imply access to an official railway API.
+
+## Major data flows
+
+### Journey search
+
+```mermaid
+sequenceDiagram
+    actor Passenger
+    participant Browser as Passenger browser
+    participant Frontend as Next.js frontend
+    participant API as TypeScript API
+    participant Search as Journey search module
+    participant Fixtures as Static fictional fixtures
+    Passenger->>Browser: Select corridor/date and submit search
+    Browser->>Frontend: Load UI
+    Frontend->>API: Search request (route/date only; origin/proxy TBD)
+    API->>Search: Validate and normalize search
+    Search->>Fixtures: Read matching fixture journeys
+    Fixtures-->>Search: Ordered stops, fictional schedule/class/fare/availability
+    Search-->>API: Matching single-train results
+    API-->>Frontend: Search results with demo labels
+    Frontend-->>Browser: Render results
+    Browser-->>Passenger: Display results or no-results state
+```
+
+The app must return only fixture matches. Search responses are not treated as live inventory and must not be cached in a way that can return a different route/date result.
+
+### Selection and final review
+
+1. The passenger selects a result and a sample class in the browser.
+2. The browser keeps the journey selection and approved passenger-detail values in memory only. They are not submitted to the server.
+3. The final review repeats those values and displays the exact English notice, or the approved Bangla translation when the passenger has selected Bangla.
+4. No payment, reservation, ticket, confirmation identifier, or persistent booking record is created.
+5. Clearing passenger values on completion/navigation/tab close is the recommended privacy behavior; exact lifecycle is still a decision blocker.
+
+### Future data and transaction flows
+
+Future multi-train searches, real Railway data, user accounts, and payment are separate capabilities requiring explicit requirements, authoritative access agreements, security/privacy review, and new ADRs. SSLCOMMERZ Hosted Checkout is the approved preferred future payment direction recorded in ADR-0015; it is not an approved integration or implicit in the current container diagram.
+
+For a future independently operated booking service, the proposed whole-run model treats each physical seat as one exclusive resource per dated train run. A service-run/class availability read is advisory; the hold command performs an atomic claim protected by a unique `(serviceRunId, seatId)` index. Payment is an external side effect and never runs inside the database transaction. A late payment success after hold expiry is reconciled without restoring a released seat.
+
+### Future SSLCOMMERZ payment flow (not MVP)
+
+The following is a provider-informed design proposal only. It depends on a separately approved booking/hold service, persistence, API contract, merchant onboarding, and current SSLCOMMERZ contract review.
+
+1. The server creates a local payment attempt for a valid booking/hold, computes the exact amount in BDT from trusted server data, persists a unique merchant transaction ID, then requests a hosted checkout session server-to-server.
+2. The browser redirects to SSLCOMMERZ's hosted payment page. The application does not collect card, wallet, PIN, CVV, or OTP credentials.
+3. SSLCOMMERZ may send an IPN to the configured listener and redirect the passenger to a success, failure, or cancellation return. These are untrusted notifications/navigation paths, not proof of payment.
+4. The server validates the transaction with SSLCOMMERZ's Order/Transaction Validation API and matches the verified transaction ID, merchant/store, booking reference, amount, and currency to the local attempt.
+5. Apply one idempotent state transition. A verified success confirms only a still-valid booking hold; definitive verified failure/cancellation follows the separately approved hold policy. Unknown or late outcomes remain pending/reconciliation-required and never restore released inventory.
+6. Refund requests require a separately approved cancellation/refund decision and server-side authorization. Persist a unique refund identity; treat a refund API acceptance/processing response as pending, then verify its terminal status through the provider's refund-query flow.
+
+The public SSLCOMMERZ Integration API guide documents an IPN POST followed by a server-side transaction-validation call. The reviewed guide does not document an IPN signature scheme. Before integration, obtain the current merchant-specific callback-authentication contract. Do not invent a signature format or rely on IP allowlisting as the sole verification; if the selected API documents a signature, validate it in addition to the server-side transaction lookup. See accepted future direction [ADR-0015](decisions/ADR-0015-sslcommerz-future-payment-gateway.md) for record, failure, refund, and reconciliation requirements.
+
+## Caching, storage, and privacy
+
+- Package fictional fixtures with the application as immutable, versioned data. Do not cache request-specific search responses at a shared CDN.
+- Cache hashed static assets and non-personal public UI resources at the CDN/browser layer. Do not put passenger details or final-review state into shared caches.
+- Do not use cookies, local storage, session storage, server sessions, database rows, logs, or analytics for passenger details in the MVP.
+- If an API response ever contains personal data in a later stage, require explicit retention and access rules and disable shared caching (for example, `Cache-Control: no-store`).
+- No user file upload or downloadable ticket exists in the MVP; therefore no object/file-storage service is needed.
+- Future private document storage would require separate approval of document types, encryption, access controls, retention, deletion, and data residency.
+
+The separate API must return `Cache-Control: no-store` for search responses and must not enable shared caching. Do not rely on Next.js Route Handler cache defaults: journey search is owned by the separate API project, not the frontend.
+
+## Deployment and scalability
+
+### MVP deployment baseline
+
+- Deploy the Next.js + TypeScript + shadcn/ui frontend and the separate TypeScript API as two independent Vercel projects. This topology is selected; project accounts, repository roots, domains, regions, and project settings are not configured.
+- Keep both projects stateless for the MVP. The API reads bundled fixtures; journey selection and passenger details remain in browser memory.
+- Keep the API framework/runtime, API base URL, frontend-to-API routing (direct browser request versus server-side proxy), CORS allowlist, preview-origin behavior, and health-check strategy open for implementation planning.
+- Configure TLS, security headers, request-size limits, and environment-specific variables separately for each project. No secret belongs in the frontend build or browser bundle.
+- MongoDB Atlas is the selected future database platform but remains disconnected from the MVP. No Atlas cluster or database infrastructure is authorized by this documentation change.
+- Do not add Redis, queues, cron-based work, or other background-job infrastructure to the MVP.
+
+### Growth path
+
+- Add stateless application instances behind a load balancer when observed traffic or availability goals require it.
+- If future server-side Next.js caching/ISR is introduced across multiple instances, configure and test a shared cache handler or disable shared page/data caching; default per-instance disk caches can diverge.
+- Use MongoDB Atlas only when persistence is separately in scope. Before connecting it, decide region/tier, Vercel-to-Atlas network access, database users/least privilege, connection lifecycle/pooling, backups, restore procedures, and data residency.
+- Scale the modular monolith as one unit until measured load, team boundaries, deployment independence, or fault isolation justify extracting a service.
+- No request-volume, availability, recovery-time, or recovery-point objective has been approved; do not claim a capacity or uptime target.
+
+## Security and failure considerations
+
+- Search is public and read-only; validate route/date values against the fixture, bound request size, and rate-limit at the edge if abuse is observed or the host requires it.
+- Passenger details are sensitive user-provided data even in a demo. Keep them out of network requests, URLs, logs, telemetry, browser persistence, and shared caches.
+- The final-review message is informational and must never be treated as a state transition to a real booking.
+- Static data may be stale or fictional; label each relevant value at point of use and identify the experience as independent.
+- No official timetable, class, fare, availability, seat allocation, identity, cancellation, or refund rule is implemented.
+- Future authentication, payment, or railway-data integration requires threat modeling and provider/source-specific security review.
+
+## Architecture decision records
+
+| ADR | Recommendation |
+|---|---|
+| [ADR-0001](decisions/ADR-0001-modular-monolith.md) | Keep the API internally modular; the frontend and API are separate deployables, not microservices. |
+| [ADR-0002](decisions/ADR-0002-nextjs-typescript.md) | Use Next.js App Router, TypeScript, and shadcn/ui for the frontend; use a separate TypeScript API. |
+| [ADR-0003](decisions/ADR-0003-no-database-mvp-mongodb-later.md) | No database for MVP; MongoDB Atlas is the selected future persistence platform. |
+| [ADR-0004](decisions/ADR-0004-guest-authentication.md) | No authentication/authorization layer for guest-only MVP; Better Auth is selected for future evaluation/use. |
+| [ADR-0005](decisions/ADR-0005-no-external-integrations.md) | No Railway or payment integration in MVP. |
+| [ADR-0006](decisions/ADR-0006-caching-and-file-storage.md) | Cache immutable assets only; no passenger-data/file storage. |
+| [ADR-0007](decisions/ADR-0007-deployment-and-scaling.md) | Deploy the frontend and API as two Vercel projects; deployment topology accepted, operational details open. |
+| [ADR-0008](decisions/ADR-0008-extensible-journey-model.md) | Keep ordered journey legs and a replaceable read-only data-source boundary. |
+| [ADR-0009](decisions/ADR-0009-whole-run-seat-inventory.md) | Prefer whole-run exclusive seat inventory and server assignment until segment reuse is verified and approved. |
+| [ADR-0010](decisions/ADR-0010-booking-hold-payment-lifecycle.md) | Separate booking and payment states; use bounded holds, idempotency, and reconciliation. |
+| [ADR-0011](decisions/ADR-0011-internal-and-source-identifiers.md) | Use immutable internal IDs and provenance-aware optional external identifier mappings. |
+| [ADR-0012](decisions/ADR-0012-passenger-data-minimization-retention.md) | Minimize and isolate future passenger data; leave retention periods unset until verified obligations are known. |
+| [ADR-0013](decisions/ADR-0013-system-roles-and-access-boundaries.md) | **Accepted:** Passenger, Operator, and Admin boundaries; MVP remains guest-only without role enforcement. |
+| [ADR-0015](decisions/ADR-0015-sslcommerz-future-payment-gateway.md) | **Accepted future direction:** SSLCOMMERZ Hosted Checkout; verification/webhook details and all payment implementation remain future-only. |
+| [ADR-0016](decisions/ADR-0016-separate-vercel-projects.md) | **Accepted:** Separate Vercel projects for the Next.js frontend and TypeScript API. |
+
+ADR status indicates whether a design decision is accepted or proposed; no ADR by itself authorizes implementation. Future payment remains outside the approved MVP.
+
+## Architecture-stage blockers
+
+1. Passenger-detail fields, validation, and exact in-memory clearing lifecycle.
+2. Whether train names/numbers are fictional or actual identifiers paired with fictional schedules.
+3. Corridor directions, intermediate stops, supported dates, and overnight-arrival rules.
+4. Sample class vocabulary and zero-availability behavior.
+5. Approved Bangla final-review text and localization behavior for station/train labels.
+6. Vercel project configuration, regions, domains, repository roots, API framework/runtime, API origin/routing, CORS, data residency, expected traffic, availability and recovery goals.
+7. Supported browsers, viewport matrix, and pinned Lighthouse/Chrome configuration.
+8. Whether MongoDB Atlas, Better Auth, and transactional email remain future-only; the approved no-database, guest-only MVP is preserved unless explicitly changed.
+9. Whether the proposed whole-run, server-assigned seat model is acceptable for any future first transactional release.
+10. Whether the proposed hold duration and late-payment handling fit SSLCOMMERZ's current contract and approved product policy; confirm IPN authentication, validation, refund, and reconciliation behavior.
+11. Which current authorized source, if any, defines station/service identifiers and mandatory passenger fields.
+12. Applicable jurisdictional, provider, accounting, and dispute retention requirements before future persistence.
+13. Better Auth placement, server-side session persistence, opaque-cookie behavior, BFF/API interaction, and cookie/CSRF/CORS policy for two project origins.
+14. Transactional email provider, sender domain, templates/locales, delivery/retry handling, and privacy/retention rules.
+15. SSLCOMMERZ merchant-specific callback authentication, signature (if any), server-side validation, retry/acknowledgement behavior, and reconciliation ownership.
+
+## References
+
+- [Next.js Route Handlers](https://nextjs.org/docs/app/getting-started/route-handlers)
+- [Next.js self-hosting](https://nextjs.org/docs/app/guides/self-hosting)
+- [shadcn/ui Next.js installation](https://ui.shadcn.com/docs/installation/next)
+- [Vercel Node.js Functions](https://vercel.com/docs/functions/runtimes/node-js)
+- [Vercel CORS guidance](https://vercel.com/kb/guide/how-to-enable-cors)
+- [Better Auth session management](https://better-auth.com/docs/concepts/session-management)
+- [Better Auth MongoDB adapter](https://better-auth.com/docs/adapters/mongo)
+- [MongoDB Atlas cluster security](https://www.mongodb.com/docs/atlas/setup-cluster-security/)
+- [Vercel Projects and Services](https://vercel.com/docs/services)
+- [C4 model diagrams](https://c4model.com/diagrams)
+- [MongoDB data modeling](https://www.mongodb.com/docs/manual/data-modeling/)
+- [MongoDB schema validation](https://www.mongodb.com/docs/manual/core/schema-validation/)
+- [MongoDB atomicity and transactions](https://www.mongodb.com/docs/manual/core/write-operations-atomicity/)
+- [MongoDB transactions](https://www.mongodb.com/docs/manual/core/transactions/)
+- [IETF RFC 9700: OAuth 2.0 Security Best Current Practice](https://www.rfc-editor.org/rfc/rfc9700.html)
+- [OWASP Session Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)
+- [WCAG 2.2 Contrast (Minimum)](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)
