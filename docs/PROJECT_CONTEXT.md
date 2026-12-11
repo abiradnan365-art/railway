@@ -1,8 +1,8 @@
 # Project Context
 
-> **Status:** Review snapshot updated 11 December 2026. Steps 1–3 authentication (signup, sign-in, sign-out, persistent sessions, protected routes, and `passenger`/`operator`/`admin` role records with server-side enforcement) and a temporary dashboard/role-assignment demo are implemented; the remaining MVP is not.
+> **Status:** Review snapshot updated 12 December 2026. Steps 1–3 authentication and temporary dashboard/role-assignment demo are implemented. The owner separately authorized and implemented a limited Operator train demo: create a fictional train record and list only the current Operator's records through a Better Auth-protected BFF and the separate API. The remaining passenger MVP and production Operator management remain out of scope.
 > **Authority:** The source documents under `docs/` remain authoritative. This file is a navigation and decision summary only; it does not replace, extend, or approve any requirement.
-> **Implementation:** Steps 1–3 authentication were authorized and implemented in `web/`. A temporary, non-MVP dashboard shell and role-assignment demo were authorized and implemented on 11 December 2026 (ADR-0021). The remaining MVP, Operator interfaces, production management UI, booking, payment, and production infrastructure are not authorized.
+> **Implementation:** Steps 1–3 authentication were authorized and implemented in `web/`. A temporary dashboard/role-assignment demo was authorized on 11 December 2026 (ADR-0021). A separate, non-MVP Operator train-record create/list demo was authorized on 12 December 2026 (ADR-0022). Operator editing/deletion, production management, the remaining passenger MVP, booking, payment, and production infrastructure remain unauthorized.
 
 ## 1. Product in one paragraph
 
@@ -21,7 +21,7 @@ Business objectives:
 |---|---|
 | Discovery, domain evidence, business rules | `01-discovery/PROJECT_OVERVIEW.md`, `DOMAIN_RESEARCH.md`, `BUSINESS_RULES.md` |
 | Requirements, stories, MVP boundary | `02-requirements/REQUIREMENTS.md`, `USER_STORIES.md`, `MVP_SCOPE.md` |
-| Architecture and decisions | `03-architecture/ARCHITECTURE.md`, `TECH_STACK.md`, `decisions/ADR-0001`–`ADR-0021` |
+| Architecture and decisions | `03-architecture/ARCHITECTURE.md`, `TECH_STACK.md`, `decisions/ADR-0001`–`ADR-0022` |
 | Future data model and transactions | `04-database/DATABASE_DESIGN.md`, `ER_DIAGRAM.md`, `TRANSACTION_STRATEGY.md` |
 | API contract | `05-api/API_SPECIFICATION.md`, `05-api/openapi.yaml` |
 | UX and design | `06-ui-ux/USER_FLOWS.md`, `WIREFRAMES.md`, `DESIGN_SYSTEM.md` |
@@ -50,7 +50,7 @@ Use these labels when reading the project:
 | Next.js + TypeScript + shadcn/ui frontend; separate TypeScript API; two Vercel projects | Approved technology baseline |
 | No journey/booking database, payment, or live data in the journey flow; Steps 1–3 auth uses MongoDB | Approved MVP / Steps 1–3 auth |
 | MongoDB and Better Auth used for Steps 1–3 auth; SSLCOMMERZ Hosted Checkout and transactional email future | Steps 1–3 implemented / future directions |
-| Passenger, Operator, Admin role boundaries | Accepted; app roles `passenger`, `operator`, and `admin` with server-side enforcement. No Operator functionality. A temporary dashboard/role-assignment demo exists outside the MVP; production management UI remains future scope |
+| Passenger, Operator, Admin role boundaries | Accepted; app roles `passenger`, `operator`, and `admin` with server-side enforcement. A limited owner-authorized Operator train create/list demo exists outside the MVP; broader Operator functionality remains future scope |
 | Temporary dashboard and role-assignment demo | Authorized non-MVP exception (ADR-0021): public `/dashboard`; session-required, non-admin-only `/dashboard/roles`; server-validated role writes; no audit log. Must be tightened before shared/production use |
 | BFF with opaque `HttpOnly` session cookie and server-side RBAC | Future privileged-auth architecture; Steps 1–3 use Better Auth session in web |
 | Whole-run exclusive seat inventory; server-assigned seats; 10-minute hold; booking/payment state separation | Proposed future design, not approved policy |
@@ -62,10 +62,10 @@ Use these labels when reading the project:
 |---|---|---|
 | Passenger | Primary; account signup, sign-in, session, and sign-out in Steps 1–3 | Create a sample account; sign in with email/password; access `/account`; sign out; search a corridor/date; compare fictional train and class details; select an available sample class; enter approved demo details; review; read the exact non-booking notice; switch English/Bangla; recover from no-results and errors; use the flow by keyboard and on mobile |
 | Sample-data curator | Internal responsibility; not an application role | Prepare and review fictional schedules, fares, availability, labels, and provenance |
-| Operator | App role `operator` stored and displayed; no operator functionality or MVP access. The temporary role page can display or assign the role but grants no operator capability | Manage only assigned operator schedules/fares/availability under a future approval/audit workflow |
+| Operator | App role `operator`; owner-authorized non-MVP demo can create fictional train records and list only records created by the current Operator | Future: edit/delete and operational schedule/fare/availability management, subject to separate requirements and approval |
 | Admin | App role `admin` with a server-protected demonstration route and access to a temporary dashboard preview | Access `/admin` only when the role is assigned server-side. `/dashboard` is public and `/dashboard/roles` is temporarily available to any signed-in session; no production user, operator, or configuration management is implemented |
 
-Excluded experiences include profiles, saved travellers, email verification, password reset, social login, seat maps, real inventory, booking, payment, ticket issuance, cancellation, refunds, Operator consoles, production management consoles, and support workflows. The temporary dashboard/role-assignment demo is a separate non-MVP exception (ADR-0021).
+Excluded experiences include profiles, saved travellers, email verification, password reset, social login, seat maps, real inventory, booking, payment, ticket issuance, cancellation, refunds, production Operator/Admin management, and support workflows. The temporary dashboard/role-assignment demo and limited fictional train create/list demo are separate non-MVP exceptions (ADR-0021/ADR-0022).
 
 ## 5. Confirmed MVP scope
 
@@ -73,7 +73,8 @@ Excluded experiences include profiles, saved travellers, email verification, pas
 
 - Three corridors: Dhaka–Chattogram, Dhaka–Sylhet, Dhaka–Rajshahi.
 - Steps 1–3 account signup with full name, email, password, and confirmation; email/password sign-in; persistent sessions; sign-out; the server assigns the `passenger` role; `operator` and `admin` are assignable only server-side; sign-in redirects to a sanitized `next` path or `/account`; `/account` requires a session and `/admin` requires the server-side `admin` role.
-- Temporary non-MVP dashboard preview at `/dashboard` and session-required role assignment at `/dashboard/roles`; the server validates each role before updating the Better Auth `user` collection. Planned modules are inert.
+- Temporary non-MVP dashboard preview at `/dashboard` and session-required role assignment at `/dashboard/roles`; the server validates each role before updating the Better Auth `user` collection.
+- Separately authorized non-MVP Operator demo at `/dashboard/trains`: create fictional train records and list only the signed-in Operator's own records. The API stores `createdBy` from a short-lived server-signed BFF identity; it never trusts client-supplied ownership. Edit/delete and operational train management remain future scope (ADR-0022).
 - Search by origin, destination, and travel date; validation and no-results handling.
 - Results with train name/number, stations, times, duration, sample classes, sample fare in BDT/৳, and sample availability.
 - Single-train journeys only; ordered stops must place origin before destination.
@@ -93,22 +94,22 @@ Excluded experiences include profiles, saved travellers, email verification, pas
 
 ### Excluded from MVP
 
-Official Railway/Rail Sheba integration, live status/inventory, multi-train journeys, real or simulated payment success, payment credentials, real reservations, seat holds, ticket issuance, booking history, cancellation, rescheduling, refunds, identity checks, booking limits, seat maps/seat selection, Operator interfaces, production management interfaces, nationwide completeness, international booking, journey/booking database persistence, authentication flows outside Steps 1–3, email, Redis, and background jobs. The temporary dashboard/role-assignment demo is a separate non-MVP exception, not an included management capability.
+Official Railway/Rail Sheba integration, live status/inventory, multi-train journeys, real or simulated payment success, payment credentials, real reservations, seat holds, ticket issuance, booking history, cancellation, rescheduling, refunds, identity checks, booking limits, seat maps/seat selection, production Operator management/edit/delete, production management interfaces, nationwide completeness, international booking, journey/booking database persistence, authentication flows outside Steps 1–3, email, Redis, and background jobs. The temporary dashboard/role-assignment demo and the limited fictional train-record create/list feature are separate non-MVP exceptions.
 
 ## 6. Architecture overview
 
-**Shape:** a modular-monolith TypeScript API plus a separate Next.js frontend, deployed as two independent Vercel projects. This is not a microservice architecture.
+**Shape:** a modular-monolith TypeScript API plus a separate Next.js frontend, deployed as two independent Vercel projects. The current API scaffold uses Express and MongoDB's TypeScript driver; Vercel deployment adaptation remains unresolved. This is not a microservice architecture.
 
 **MVP containers and flow:**
 
 1. Browser loads the Next.js frontend.
 2. Frontend presents the search, results, passenger-details, review, and completion screens.
 3. Frontend calls the separate API's single public read-only search operation.
-4. API validates the route/date request, queries bundled fictional fixtures through a narrow journey-data-source boundary, and returns demo-labelled results.
+4. API validates the route/date request, queries bundled fictional fixtures through a narrow journey-data-source boundary, and returns demo-labelled results. The owner-authorized Operator exception also stores fictional train records in MongoDB.
 5. Browser keeps the selected journey and approved passenger values in memory only.
 6. Final review is informational; no booking command, database write, payment, or ticket is created.
 
-**Steps 1–3 auth:** Better Auth and MongoDB run in the web application for account signup, sign-in, sign-out, persistent sessions, and server-side role checks. `/account` requires a session and `/admin` requires `admin`. A temporary dashboard demo exposes a public `/dashboard` preview and a session-required, non-admin-only `/dashboard/roles` page that validates and writes application roles; it is outside the MVP. **Explicitly disconnected from the journey flow:** transactional email, SSLCOMMERZ, Bangladesh Railway, analytics/session replay, Redis/queues/background jobs.
+**Steps 1–3 auth and temporary demos:** Better Auth and MongoDB run in the web application for account/session data and server-side role checks. `/account` requires a session and `/admin` requires `admin`. The temporary dashboard role page remains a non-admin-only demo. The separately authorized `/dashboard/trains` demo sends fictional train create/list requests through a session/Operator-verified BFF; the API accepts a short-lived signed identity, derives the owner, and scopes list queries to that creator (ADR-0022). Neither demo is part of the passenger MVP. **Explicitly disconnected from the journey flow:** transactional email, SSLCOMMERZ, Bangladesh Railway, analytics/session replay, Redis/queues/background jobs.
 
 **Future extension path:** represent a journey as ordered legs (one leg in MVP), use immutable internal IDs for stations/services/runs, keep external source identifiers as provenance-aware mappings, and isolate fixture access behind a replaceable read-only source boundary.
 
@@ -120,22 +121,22 @@ Official Railway/Rail Sheba integration, live status/inventory, multi-train jour
 |---|---|---|
 | Language | TypeScript | Type safety across frontend, API, and shared contract vocabulary |
 | Frontend | Next.js App Router + React + shadcn/ui | Server-rendered/static shell, focused client components, accessible component ownership, performance fit |
-| API | Separate TypeScript API on Vercel | Sole owner of the search contract and fixtures; independently deployable; no Next.js Route Handler business logic |
+| API | Separate TypeScript API on Vercel | Owns search/fixtures and the separately authorized owner-scoped train demo endpoints; existing scaffold uses Express and MongoDB |
 | Deployment | Two Vercel projects | Independent build, deploy, and rollback while avoiding microservices |
 | Data | Bundled version-controlled fictional fixtures | No persistence, no live source, deterministic demonstration |
 | Auth database | MongoDB | Steps 1–3 auth user/session records only; no journey/booking persistence |
-| Future database | MongoDB Atlas | Future journey/booking persistence; not implemented |
-| Auth | Better Auth | Steps 1–3 signup/sign-in/sign-out, persistent MongoDB sessions, server-assigned `passenger` default, server-side `operator`/`admin` roles. A temporary dashboard/role-assignment demo can change roles; no Operator functionality or production management UI |
+| Database | MongoDB | Better Auth user/session records and the authorized fictional train demo collection; no journey/booking persistence |
+| Auth | Better Auth | Steps 1–3 signup/sign-in/sign-out, persistent MongoDB sessions, server-side `passenger` default, and role checks. Temporary role-assignment and owner-authorized Operator train create/list demos are non-MVP exceptions; no production management UI |
 | Future payment | SSLCOMMERZ Hosted Checkout | Preferred future gateway; no MVP calls, UI, callbacks, or simulation |
 | Future email | Provider-neutral transactional email | Future only; provider not selected |
 | Caching | CDN/browser cache for immutable assets only; search `no-store` | Avoid caching request-specific or personal data |
 | Infrastructure | No Redis, queue, scheduler, worker, or file storage | Not required by static read-only MVP |
 
-Exact Node.js/Next.js/API versions, API framework/runtime, package manager, repository/workspace layout, CI provider, test-tool versions, and shadcn primitives remain unselected.
+Exact runtime versions, Vercel Express adapter, package-manager policy, repository/workspace layout, CI provider, test-tool versions, and shadcn primitives remain unselected.
 
 ## 8. Data and booking transaction understanding
 
-**Journey flow:** there is no journey/booking database and no transaction. Availability is a static fixture value, explicitly not live inventory and not reservable. No booking, passenger, or payment data is persisted. Passenger details are browser-memory only, with the exact clearing lifecycle still open. Steps 1–3 auth stores Better Auth user/session records in MongoDB; journey and passenger form values are not stored with the account.
+**Journey flow:** there is no journey/booking database and no transaction. Availability is a static fixture value, explicitly not live inventory and not reservable. No booking, passenger, or payment data is persisted. Passenger details are browser-memory only, with the exact clearing lifecycle still open. Steps 1–3 auth stores Better Auth user/session records in MongoDB. The separate `trains` collection stores only fictional demo train records, with immutable `createdBy` derived from the verified Operator identity.
 
 **Future conceptual model:** MongoDB collections/documents for stations; versioned train services with embedded ordered stops; dated service instances with immutable stop snapshots; coach layouts; optional fare rules and availability aggregates; bookings with embedded ordered legs and immutable fare/schedule snapshots; optional separated passenger details; payment attempts; and conditional seat occupancy claims. Internal IDs are canonical; station names and train numbers are display attributes.
 
@@ -156,9 +157,10 @@ Exact Node.js/Next.js/API versions, API framework/runtime, package manager, repo
 
 ## 9. API and frontend responsibilities
 
-**API contract:** one endpoint, `POST /api/v1/journeys/search`.
+**API contract:** public `POST /api/v1/journeys/search`, plus internal-BFF-only `GET` and `POST /api/v1/trains` for the owner-authorized non-MVP exception.
 
-- Public, read-only, no auth, no cookies, no passenger or payment data.
+- Journey search is public and read-only, with no passenger or payment data.
+- Train endpoints require a short-lived, HMAC-signed server-to-server assertion minted only after the web BFF verifies the Better Auth session and Operator role. The API derives `createdBy` from the assertion and filters every list by that owner.
 - Request: `originStationId`, `destinationStationId`, `travelDate`; unknown properties rejected; JSON only; 4 KiB maximum.
 - Success: `200` with all matching fictional single-train results, or an empty array.
 - Every result identifies `dataMode: DEMONSTRATION`, `Asia/Dhaka`, and bilingual display names.
@@ -166,17 +168,17 @@ Exact Node.js/Next.js/API versions, API framework/runtime, package manager, repo
 - Zero-availability classes and journeys remain visible but marked `UNAVAILABLE` and are not selectable.
 - Errors follow RFC 9457 Problem Details with stable codes; search responses use `Cache-Control: no-store`.
 - Proposed abuse limit: 60 requests/minute per trusted source IP, burst 20; not yet validated.
-- No booking, hold, payment, ticket, cancellation, refund, admin, or station-list endpoint exists.
+- No booking, hold, payment, ticket, cancellation, refund, admin, or station-list endpoint exists. Train edit/delete endpoints are not implemented.
 
 **Frontend responsibilities:** search/result/detail/review/completion UX; station choices using the same opaque fixture IDs; validation; bilingual catalogs; in-memory flow state; persistent demo disclosure; exact completion notice; accessible and responsive behavior. Passenger values must not be sent to the API, placed in URLs, cookies, storage, logs, analytics, or shared caches.
 
-**Still open:** frontend-to-API origin/routing (direct CORS or same-origin proxy), preview policy, and the station-choice catalog source/parity method.
+**Still open:** API deployment adapter/origin and preview policy, API secret provisioning/rotation, train-field requiredness/business validation, and the station-choice catalog source/parity method.
 
 ## 10. Security and payment understanding
 
 **MVP security boundary:**
 
-- Steps 1–3 auth covers signup, sign-in, sign-out, persistent sessions, guest-only auth pages, protected `/account`, admin-only `/admin`, and server-side `passenger`/`operator`/`admin` checks. The temporary dashboard demo adds a public `/dashboard` preview and session-required, non-admin-only `/dashboard/roles` role assignment; it has no audit log and is not production management UI. No Operator functionality, journey/booking database, payment, webhook, ticket, or Railway integration.
+- Steps 1–3 auth covers signup, sign-in, sign-out, persistent sessions, guest-only auth pages, protected `/account`, admin-only `/admin`, and server-side `passenger`/`operator`/`admin` checks. The temporary dashboard role-assignment demo remains non-admin-only and has no audit log. The separate train demo is limited to Operator create/list with owner isolation; no edit/delete, operational schedule management, journey/booking database, payment, webhook, ticket, or Railway integration is present.
 - Only approved demonstration passenger fields; never payment credentials or government identifiers.
 - Passenger values stay in browser memory; no API transmission or persistence.
 - Server-side validation, body-size limits, safe encoding, no-store, HTTPS, security headers/CSP review, dependency/secret scanning, and safe generic errors.
@@ -189,17 +191,17 @@ Exact Node.js/Next.js/API versions, API framework/runtime, package manager, repo
 ## 11. Current development progress
 
 - **Documentation:** Stages 1–9 are present: discovery, requirements, architecture/ADRs, conceptual database, API/OpenAPI, UI/UX, security/threat model, planning/tests, and engineering standards.
-- **Application code:** the homepage, Steps 1–3 authentication, the protected `/account` page, the admin-only `/admin` demonstration page, and the temporary `/dashboard` and `/dashboard/roles` demo are implemented in `web/`; `api/` remains a placeholder.
+- **Application code:** the homepage, Steps 1–3 authentication, protected `/account`, admin-only `/admin`, temporary dashboard/role assignment, and Operator train form/BFF are implemented in `web/`. The separate Express/MongoDB API implements authenticated owner-scoped train create/list operations.
 - **Root configuration:** AGENTS instructions, a web package manifest/lockfile, `.env.example`, and local Git repositories exist. `.env.local` is ignored.
 - **Infrastructure:** no Vercel project, email provider, or payment merchant account has been created by the repository. Better Auth and MongoDB configuration exist for Steps 1–3 auth; the current `.env.local` points to local MongoDB, and no Atlas URI was available in the repository or environment. Atlas network access and production configuration remain external.
 - **Fixtures:** no approved fictional fixture set or station catalog has been produced.
-- **Readiness:** `09-engineering/IMPLEMENTATION_READINESS.md` records Steps 1–3 auth and the temporary dashboard/role-assignment demo as implemented and runtime-verified; the full MVP remains not ready.
-- **Authorization:** Step 1 passenger signup was authorized 6 December 2026; Step 2 sign-in and Step 3 session/role enforcement were authorized 7 December 2026; the `passenger`/`operator`/`admin` role model was set 9 December 2026; a temporary dashboard/role-assignment demo was authorized 11 December 2026 (ADR-0021, DEC-MVP-016). The remaining MVP requires separate explicit owner approval.
+- **Readiness:** Steps 1–3 auth and the temporary dashboard/role-assignment demo were previously runtime-verified. The train exception passes API tests/typecheck/build, web lint/typecheck/build, and OpenAPI YAML parsing. MongoDB integration and Vercel deployment remain unverified; the remaining passenger MVP is not ready.
+- **Authorization:** Step 1 passenger signup was authorized 6 December 2026; Step 2 sign-in and Step 3 session/role enforcement were authorized 7 December 2026; the three-role model was set 9 December 2026; the temporary dashboard demo was authorized 11 December 2026 (ADR-0021); fictional train create/list with creator ownership was authorized 12 December 2026 (ADR-0022). The remaining passenger MVP and broader Operator system require separate explicit owner approval.
 - **Plan:** M0 decisions/toolchain → M1 foundation → M2 search contract → M3 complete guest flow → M4 quality gates → M5 release candidate. Planning estimate is roughly 36.5 / 62 / 105 person-days (low/likely/high), about 13–15 working weeks for one engineer after decisions and authorization, excluding decision latency.
 
 ## 12. Documentation conflicts, outdated text, and gaps
 
-These are review findings, not approved changes. This summary does not resolve them; the Steps 1–3 auth updates were recorded separately in the canonical documents and ADR-0019/ADR-0020, and the temporary dashboard exception is recorded in ADR-0021/DEC-MVP-016.
+These are review findings, not approved changes. This summary does not resolve them; Steps 1–3 auth and both non-MVP dashboard exceptions are recorded in ADR-0019 through ADR-0022 and the canonical requirements/security documents.
 
 | Finding | Classification |
 |---|---|
@@ -232,7 +234,7 @@ These are review findings, not approved changes. This summary does not resolve t
 11. Station-choice catalog source and API fixture parity (`MI-021`).
 12. Rate-limit/proxy policy, load thresholds, and security exception authority (`TMI-001`–`TMI-003`).
 13. Named release approver, CI owner, incident contact, monitoring, and rollback owner.
-14. Explicit authorization for the remaining MVP (`PL-01`); Steps 1–3 auth and the temporary dashboard/role-assignment demo are authorized.
+14. Explicit authorization for the remaining passenger MVP (`PL-01`); Steps 1–3 auth, the temporary dashboard, and limited Operator train create/list demo are separately authorized.
 15. Git remotes, branch/release policy, and production environment ownership are still missing.
 16. Before the dashboard is shared or treated as production-ready: administrator-only role access, audited role changes, self-escalation and last-administrator safeguards, CSRF/rate-limit review, and separate approval for the remaining dashboard modules.
 
@@ -244,7 +246,7 @@ These are review findings, not approved changes. This summary does not resolve t
 - **Transaction correctness (future):** double allocation, hold/payment races, late success, duplicate callbacks, or ambiguous inventory semantics.
 - **Documentation drift:** implementation starting from stale requirements instead of the latest approved decisions.
 - **Performance variability:** Lighthouse results vary with versions, host, and configuration.
-- **Scope growth:** session-aware auth UX, Operator/Admin access, dashboard modules, payments, live data, or multi-train journeys entering without approval.
+- **Scope growth:** production Operator/Admin operations, train edit/delete, dashboard modules beyond recorded exceptions, payments, live data, or multi-train journeys entering without approval.
 - **Temporary privilege escalation:** any signed-in account can change roles, including its own, and there is no audit log. The dashboard must not be shared beyond the demo environment until administrator-only access, self-escalation/last-admin safeguards, and audit evidence exist.
 - **Two-project operations:** origin/CORS/proxy misconfiguration, preview leakage, or incompatible frontend/API releases.
 - **Future design rework:** whole-run vs segment inventory remains unresolved.
@@ -265,8 +267,8 @@ Better Auth production session/cookie topology and API integration; account rete
 
 ## 15. Approval state
 
-- Requirements and MVP direction: **approved for the MVP; Step 1 auth scope added 6 December 2026; Step 2 sign-in and Step 3 session/role scopes added 7 December 2026; `passenger`/`operator`/`admin` role model added 9 December 2026**.
+- Requirements and MVP direction: **approved for the MVP; Steps 1–3 auth and two limited non-MVP demos were separately authorized; remaining passenger MVP and production Operator/Admin management are not authorized**.
 - Technology baseline and future directions: **approved; Better Auth and MongoDB are implemented for Steps 1–3 signup/sign-in/sign-out and server-side role enforcement**.
 - Proposed future inventory/transaction designs: **not approved**.
-- Application implementation: **Steps 1–3 auth authorized and implemented; the remaining MVP not authorized**.
-- This summary: **updated for Step 3 session/role review and the ADR-0020 role model**.
+- Application implementation: **Steps 1–3 auth and limited demos authorized and implemented; remaining passenger MVP not authorized; train database/deployment integration not verified**.
+- This summary: **updated for the ADR-0022 train create/list exception**.

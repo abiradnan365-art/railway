@@ -1,22 +1,43 @@
-import { MongoClient } from 'mongodb';
-import dotenv from 'dotenv';
-dotenv.config();
+import "dotenv/config"
 
-const client = new MongoClient(`mongodb://${process.env.DB_USER}:${process.env.DB_PASSWORD}@ac-zunyojn-shard-00-00.azn0teo.mongodb.net:27017,ac-zunyojn-shard-00-01.azn0teo.mongodb.net:27017,ac-zunyojn-shard-00-02.azn0teo.mongodb.net:27017/?ssl=true&replicaSet=atlas-ic6asq-shard-0&authSource=admin`);
+import { MongoClient } from "mongodb"
 
-export async function connectToMongoDB() {
-  try {
-    await client.connect();
-    console.log("You successfully connected to MongoDB!");
-    return client;
-  } catch (err) {
-    console.dir(err);
-  }
+const uri = process.env.MONGODB_URI
+
+if (!uri) {
+  throw new Error("MONGODB_URI must be configured for the API.")
 }
 
-export const db = client.db("railwayDB");
+export const databaseName = process.env.MONGODB_DB ?? "railwayDB"
 
-// Call this only when your application terminates
+const client = new MongoClient(uri, {
+  appName: "railway-api",
+  maxPoolSize: 10,
+  serverSelectionTimeoutMS: 10_000,
+})
+
+export const db = client.db(databaseName)
+
+let connection: Promise<void> | undefined
+
+export async function connectToMongoDB() {
+  connection ??= client
+    .connect()
+    .then(async () => {
+      await db
+        .collection("trains")
+        .createIndex({ createdBy: 1, createdAt: -1 })
+    })
+    .catch((error: unknown) => {
+      connection = undefined
+      throw error
+    })
+
+  await connection
+  return db
+}
+
 export async function disconnectFromMongoDB() {
-  await client.close();
+  connection = undefined
+  await client.close()
 }

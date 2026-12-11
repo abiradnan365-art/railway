@@ -1,23 +1,21 @@
-import { ObjectId } from "mongodb";
-import { db } from "../../config/db.ts";
+import { ObjectId } from "mongodb"
 
-export interface Train {
-    _id: string ;
-    name: string;
-    number: string;
-    origin: string;
-    destination: string;
-    departureTime: string;
-    arraivalTime: string;
-    timeZone: "Asia/Dhaka";
-    fare: {
-        amountMinor: number;
-        currency: "BDT";
-    };
-    capacity: 100;
-    confirmedCount: number;
-    createdAt: string;
-    updatedAt: string;
+import { db } from "../../config/db.ts"
+import type { TrainInput } from "./train.schema.ts"
+
+export const TRAIN_COLLECTION_NAME = "trains"
+export interface TrainDocument extends TrainInput {
+  _id: ObjectId
+  createdBy: string
+  createdAt: Date
+  updatedAt: Date
 }
 
- export const trainCollection = db.collection<Train>("trains");
+export function getTrainCollection() {
+  return db.collection<TrainDocument>(TRAIN_COLLECTION_NAME)
+}
+
+export function serializeTrain(train: TrainDocument) {
+  const { _id, createdBy: _createdBy, ...data } = train
+  return { id: _id.toHexString(), ...data }
+}

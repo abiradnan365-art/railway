@@ -2,18 +2,18 @@
 
 ## Status
 
-Architecture updated to reflect the project owner's approved technology baseline: Next.js + TypeScript + shadcn/ui frontend, a separate TypeScript API, two Vercel projects, MongoDB Atlas, Better Auth, SSLCOMMERZ Hosted Checkout, and transactional email. Updated 9 December 2026: Steps 1–3 account signup, email/password sign-in, sign-out, persistent sessions, protected routes, and `passenger`/`operator`/`admin` role records with server-side `admin` enforcement are implemented with Better Auth and MongoDB in the web application. Updated 11 December 2026: a temporary dashboard preview and session-required role-assignment demo are implemented outside the MVP. The journey flow remains fictional and non-transactional. This does not authorize the remaining MVP, Operator functionality, production management UI, production infrastructure, or payment/email integration. Detailed production session, API-routing, retention, and payment-verification designs remain unresolved.
+Architecture updated to reflect the owner-approved technology baseline. Steps 1–3 authentication and the temporary dashboard/role-assignment demo are implemented. On 12 December 2026, the owner separately authorized a limited non-MVP Operator train create/list demo. Its Next.js BFF validates the Better Auth session/role and signs a short-lived internal assertion; the separate API derives creator identity and filters by owner (ADR-0022). This exception does not authorize train edit/delete, operational train management, the remaining passenger MVP, production management UI, or payment/email integration. The API scaffold currently uses Express and MongoDB; Vercel deployment adaptation, production secrets, network access, and broader API routing remain unresolved.
 
 ## Architecture summary
 
 | Area | MVP recommendation |
 |---|---|
 | Application shape | Next.js + TypeScript + shadcn/ui frontend and a separate TypeScript API, deployed as two Vercel projects |
-| User access | Guest journey search plus Steps 1–3 account signup/sign-in/sign-out and session-aware navigation; roles enforced server-side. A temporary public dashboard preview and session-required role-assignment demo exist outside the MVP. No Operator functionality or production management UI |
+| User access | Guest journey search plus Steps 1–3 auth; temporary dashboard role-assignment demo; limited Operator-only train create/list with owner isolation outside MVP. No production management UI |
 | Search data | Static, fictional fixtures served by the API for the three approved corridors |
-| Persistence | MongoDB for Steps 1–3 auth user/session records and temporary dashboard role reads/writes only; no journey/booking persistence. MongoDB Atlas remains the future persistence platform |
+| Persistence | MongoDB stores Better Auth records and fictional owner-scoped train demo records; no journey/passenger/booking persistence. Atlas deployment remains unverified |
 | Passenger details | Keep only in browser memory during the flow; do not send to the app server, logs, analytics, cookies, or browser storage |
-| Authentication and email | Better Auth and MongoDB are used for Steps 1–3 account auth, sessions, and role checks; provider-neutral transactional email remains future. The temporary dashboard demo writes the Better Auth `user.role`; no Operator functionality or production management UI |
+| Authentication and email | Better Auth and MongoDB support Steps 1–3 and web-side role checks. The train BFF verifies `operator` and signs a scoped service assertion. Transactional email remains future |
 | Payments and Railway | No MVP integration or payment flow; SSLCOMMERZ Hosted Checkout is the approved future gateway direction |
 | Caching | CDN/browser caching for immutable versioned assets; no application caching for search or passenger data |
 | File storage | None for the MVP |
@@ -21,16 +21,16 @@ Architecture updated to reflect the project owner's approved technology baseline
 | MVP infrastructure | No Redis, queue, or background-job infrastructure |
 | Future extension | Isolate journey-data access behind a narrow source boundary; model an itinerary as ordered legs so later sources and multi-train journeys can be added without implementing them now |
 
-This architecture deliberately does not create booking, seat-inventory, payment, or ticket services. Steps 1–3 authentication is limited to account signup/sign-in/sign-out, sessions, and role checks; the journey flow remains non-transactional. The temporary dashboard demo adds only role display/assignment against the Better Auth user collection.
+This architecture deliberately does not create booking, seat-inventory, payment, or ticket services. The passenger journey remains non-transactional. The train exception persists only fictional train demo records and does not change journey fixtures, inventory, or the passenger flow.
 
 ## Approved system roles and access boundaries
 
-The project recognizes three application roles. Steps 1–3 add account authentication with a server-assigned `passenger` default, server-side `operator`/`admin` role records, and `admin` route enforcement. A temporary dashboard demo adds a public `/dashboard` preview and a session-required, non-admin-only `/dashboard/roles` page that validates role submissions before writing. It does not add Operator functionality or production management dashboards. The journey flow remains available without an account.
+The project recognizes three application roles. Steps 1–3 add account authentication with a server-assigned `passenger` default, server-side `operator`/`admin` role records, and `admin` route enforcement. The temporary dashboard role page remains a non-admin-only demo. Separately, `/dashboard/trains` and the API support only Operator train create/list with creator ownership; this non-MVP exception is not operational management. The journey flow remains available without an account.
 
 | Role | MVP status | Responsibilities and approved future permissions | Explicit boundary |
 |---|---|---|---|
 | **Passenger (application role `passenger`)** | Steps 1–3 account signup/sign-in/sign-out and `/account`, plus guest journey search. | Create a sample account; sign in with email/password; manage the session; search supported sample journeys, compare train/class details, choose a listed available sample class, enter only approved demo fields, and review the journey. | Roles are not self-assigned at signup or sign-in. The temporary dashboard demo can change roles after a server-validated session; this is not production authorization. No real seat assignment, reservation, payment, ticket, cancellation, refund, or Operator/management controls. Sample availability is not live or reservable. |
-| **Operator (application role `operator`)** | Role record server-assigned; no operator route, functionality, or operator management UI. The temporary dashboard can display the role but grants no capability. | Within an assigned operator scope, manage that operator's train schedules, fares, and availability: view, create, revise, and submit/publish changes under a future approval/audit workflow. | Cannot manage users, operators, global configuration, another operator's data, passenger identity details, payment credentials, or bookings by default. Cannot create claims of official affiliation or live Railway integration without authorization. |
+| **Operator (application role `operator`)** | Server-assigned role; owner-authorized non-MVP demo permits creating fictional train records and listing only records created by the current Operator. | Future: edit/delete and operational train schedule/fare/availability management under separately approved requirements. | Cannot set creator identity, read another Operator's records, manage users/operators/configuration, or access passenger/payment/booking data. Cannot imply official affiliation or live Railway integration. |
 | **Admin (application role `admin`)** | Server-side role check protects `/admin`; temporary dashboard role assignment is not admin-only. No production management UI or privilege operations. | Future: manage user and Operator accounts, role assignment/deactivation, operator-to-user scope, and explicitly allowlisted system configuration. | No implicit access to passenger PII, payment credentials, booking/seat inventory, or editing operator schedules/fares; these require separate, explicit permissions and audit controls. No self-granted privilege escalation in production. |
 
 Future authorization should default to deny and least privilege. Operator writes must be scoped server-side to the assigned operator, not trusted from a submitted operator ID. Admin identity/role changes and configuration changes should be auditable, protected against self-escalation, and require stronger authentication appropriate to the eventual threat model. The exact approval/publishing workflow, admin configuration allowlist, delegation, and exceptional access remain future requirements; these are not silently assumed by the MVP. The temporary dashboard role page is an explicit non-MVP exception: any signed-in account can change roles, including its own, and there is no audit log. It must be replaced with an administrator-only guard, audited changes, and self-escalation/last-admin safeguards before shared or production use.
@@ -71,7 +71,7 @@ Bangladesh Railway and SSLCOMMERZ have no relationships/flows to the demonstrati
 
 ## C4 container diagram
 
-The frontend and API are separate deployables and separate Vercel projects. The Next.js frontend owns presentation; the TypeScript API owns the read-only search contract and bundled fixtures. The API framework/runtime is not yet selected. Steps 1–3 add a Better Auth handler and MongoDB connection to the web application for account signup, sign-in, sign-out, sessions, and server-side role checks; the journey flow still has no payment or email connection. The diagrams below describe the journey flow; the account flows are documented in ADR-0017, ADR-0018, ADR-0019, and ADR-0020.
+The frontend and API are separate deployables and separate Vercel projects. The Next.js frontend owns presentation, Better Auth sessions/role checks, and the same-origin train BFF. The TypeScript API owns read-only journey search and its fixtures, plus the narrow owner-scoped train persistence exception. The current API scaffold uses Express; its production Vercel adapter and origin remain unresolved. MongoDB stores auth records and fictional train demo records; journey/passenger/booking data remains unpersisted.
 
 ```mermaid
 C4Container
@@ -80,22 +80,23 @@ C4Container
     System_Boundary(demo, "Independent Railway Booking Demonstration") {
         Container(browser, "Passenger web UI", "Browser", "Search, journey/class selection, bilingual forms, passenger-detail state, and final review.")
         Container(frontend, "Frontend", "Next.js + TypeScript + shadcn/ui; Vercel Project 1", "Passenger UI and rendering; does not own journey-search business logic.")
-        Container(api, "Journey API", "TypeScript API; Vercel Project 2", "Public read-only search contract and fixture-backed search. API framework/runtime remains undecided.")
+        Container(api, "API", "TypeScript API; Vercel Project 2", "Public read-only search contract and fixtures; internal BFF-only train create/list.")
         ContainerDb(fixtures, "Static fictional journey fixtures", "Read-only data bundled with the API project", "Three approved corridors; fictional schedules, fares, classes, and availability.")
     }
-    System_Ext(atlas, "MongoDB Atlas", "Selected future database platform; no MVP connection.")
+    ContainerDb(atlas, "MongoDB", "MongoDB", "Better Auth records and fictional owner-scoped train demo records; Atlas deployment TBD.")
     System_Ext(email, "Transactional email provider", "Future only; provider not selected.")
     System_Ext(payment, "SSLCOMMERZ Hosted Checkout", "Approved preferred future payment direction; no MVP connection.")
     Rel(passenger, browser, "Uses", "Browser")
     Rel(browser, frontend, "Loads UI", "HTTPS")
-    Rel(frontend, api, "Submits route/date search; direct-origin or proxy routing remains undecided", "HTTPS")
+    Rel(frontend, api, "Submits public route/date search; internal train BFF calls carry a short-lived signed assertion", "HTTPS")
     Rel(api, fixtures, "Reads matching fixtures", "In-process, read-only")
-    Rel_D(api, atlas, "Future persistence only; not connected in MVP", "TLS")
+    Rel(frontend, atlas, "Reads/writes Better Auth account and session records", "TLS")
+    Rel(api, atlas, "Reads/writes owner-scoped fictional train demo records", "TLS")
     Rel_D(api, email, "Future transactional messages only", "HTTPS")
     Rel_D(api, payment, "Future hosted checkout only", "HTTPS")
 ```
 
-The fixture catalog is packaged with the API project, not an independently deployed database. Passenger details remain in browser memory and are not sent to the API. Better Auth is a selected future authentication library, not a separately hosted identity provider; its placement and session topology are unresolved.
+The fixture catalog is packaged with the API project, not an independently deployed database. Passenger details remain in browser memory and are not sent to the API. Better Auth runs in the web application; broader production session topology remains subject to deployment review.
 
 ## Component responsibilities
 
@@ -104,12 +105,14 @@ The fixture catalog is packaged with the API project, not an independently deplo
 | Passenger UI | Accessible, mobile-first screens; journey search; selection; approved passenger fields; final review; demo disclosures. | Next.js frontend using shadcn/ui components where appropriate. Components still require project-level accessibility and localization review. |
 | Localization | English default, Bangla/English message catalogs, language switcher, preserving current form state during a language change. | Fixed UI strings are translated. Train/station names and the reviewed Bangla final notice remain content decisions. |
 | Journey search API | Validate origin, destination, and date; call the search module; return matching sample results. | Separate TypeScript API project; read-only, receives no passenger details, and never calls Railway. Public origin and frontend routing are unresolved. |
+| Operator train BFF | Verify Better Auth session and `operator` role; enforce same-origin POST; sign a short-lived route-scoped assertion and proxy create/list. | Non-MVP exception only; no browser-visible service assertion or shared secret. |
+| Operator train API | Verify the internal assertion, derive creator, validate train input, persist timestamps, and list only the verified owner's records. | Non-MVP fictional-data exception; edit/delete and operational rules remain unimplemented. |
 | Journey search module | Apply the approved single-train matching rules to a date and ordered stop list; return zero or more results. | No seat allocation, booking hold, availability guarantee, or multi-train routing. |
 | Journey data-source boundary | Narrow read-only contract for retrieving candidate journeys. | Implemented by the static fixture catalog only. Future external adapters are not implemented. |
 | Static fixture catalog | Hold versioned, fictional route, train labels, schedule times, classes, sample fares, and sample availability. | Bundled with the API project; changes require review and demo labels; no scraping or live synchronization. |
 | Final-review state | Keep selected journey and the approved passenger-detail fields in temporary browser memory; render the exact notice. | No booking command, database write, payment request, ticket generation, or server-side persistence. |
 | Shared cross-cutting policies | Demo labeling, input validation, locale handling, privacy-safe logging, response/cache behavior. | No sensitive passenger or payment details in logs, telemetry, cookies, or persistent browser storage. |
-| Future authentication | Better Auth is the selected library direction; server-side identity and role checks must preserve ADR-0014's opaque-session/BFF principles. | No auth routes, sessions, or role enforcement in MVP. Library placement, session storage, and browser/API boundary remain unresolved. |
+| Authentication | Better Auth provides current session and role checks in the web application; API calls for the train exception use a signed service assertion. | Steps 1–3 auth are implemented. Broader production identity/session/API topology remains unresolved. |
 
 The future data-source boundary is intentionally narrow. It is not a generic plugin framework and does not authorize or imply access to an official railway API.
 
@@ -175,24 +178,24 @@ The public SSLCOMMERZ Integration API guide documents an IPN POST followed by a 
 - No user file upload or downloadable ticket exists in the MVP; therefore no object/file-storage service is needed.
 - Future private document storage would require separate approval of document types, encryption, access controls, retention, deletion, and data residency.
 
-The separate API must return `Cache-Control: no-store` for search responses and must not enable shared caching. Do not rely on Next.js Route Handler cache defaults: journey search is owned by the separate API project, not the frontend.
+The separate API must return `Cache-Control: no-store` for search and owner-scoped train responses and must not enable shared caching. Do not rely on Next.js Route Handler cache defaults: journey search is owned by the separate API project, not the frontend.
 
 ## Deployment and scalability
 
 ### MVP deployment baseline
 
 - Deploy the Next.js + TypeScript + shadcn/ui frontend and the separate TypeScript API as two independent Vercel projects. This topology is selected; project accounts, repository roots, domains, regions, and project settings are not configured.
-- Keep both projects stateless for the MVP. The API reads bundled fixtures; journey selection and passenger details remain in browser memory.
-- Keep the API framework/runtime, API base URL, frontend-to-API routing (direct browser request versus server-side proxy), CORS allowlist, preview-origin behavior, and health-check strategy open for implementation planning.
+- Keep the passenger journey flow stateless: the API reads bundled fixtures and journey selection/passenger details remain in browser memory. Steps 1–3 auth and the separately authorized train demo are documented persistence exceptions.
+- The current API scaffold uses Express; validate the Vercel deployment adapter, public API base URL, direct-search routing/CORS, preview-origin behavior, and health-check strategy before deployment. Train create/list already uses the same-origin web BFF.
 - Configure TLS, security headers, request-size limits, and environment-specific variables separately for each project. No secret belongs in the frontend build or browser bundle.
-- MongoDB Atlas is the selected future database platform but remains disconnected from the MVP. No Atlas cluster or database infrastructure is authorized by this documentation change.
+- MongoDB is used for Better Auth records and the train demo. MongoDB Atlas remains unconfigured and unverified; no Atlas cluster or production database infrastructure is authorized by this decision.
 - Do not add Redis, queues, cron-based work, or other background-job infrastructure to the MVP.
 
 ### Growth path
 
 - Add stateless application instances behind a load balancer when observed traffic or availability goals require it.
 - If future server-side Next.js caching/ISR is introduced across multiple instances, configure and test a shared cache handler or disable shared page/data caching; default per-instance disk caches can diverge.
-- Use MongoDB Atlas only when persistence is separately in scope. Before connecting it, decide region/tier, Vercel-to-Atlas network access, database users/least privilege, connection lifecycle/pooling, backups, restore procedures, and data residency.
+- Before deploying current MongoDB persistence to Atlas, decide region/tier, Vercel-to-Atlas network access, database users/least privilege, connection lifecycle/pooling, backups, restore procedures, and data residency. This does not authorize journey or booking persistence.
 - Scale the modular monolith as one unit until measured load, team boundaries, deployment independence, or fault isolation justify extracting a service.
 - No request-volume, availability, recovery-time, or recovery-point objective has been approved; do not claim a capacity or uptime target.
 
@@ -211,7 +214,7 @@ The separate API must return `Cache-Control: no-store` for search responses and 
 |---|---|
 | [ADR-0001](decisions/ADR-0001-modular-monolith.md) | Keep the API internally modular; the frontend and API are separate deployables, not microservices. |
 | [ADR-0002](decisions/ADR-0002-nextjs-typescript.md) | Use Next.js App Router, TypeScript, and shadcn/ui for the frontend; use a separate TypeScript API. |
-| [ADR-0003](decisions/ADR-0003-no-database-mvp-mongodb-later.md) | No journey/booking database for the MVP; MongoDB is used for Steps 1–3 auth. MongoDB Atlas is the future persistence platform. |
+| [ADR-0003](decisions/ADR-0003-no-database-mvp-mongodb-later.md) | No journey/booking database; MongoDB is used for Steps 1–3 auth and the separately authorized fictional train demo. |
 | [ADR-0004](decisions/ADR-0004-guest-authentication.md) | Superseded for Steps 1–3 by ADR-0017/ADR-0018/ADR-0019/ADR-0020: account signup, sign-in, sign-out, sessions, and role enforcement with Better Auth. The original guest-only decision is historical. |
 | [ADR-0005](decisions/ADR-0005-no-external-integrations.md) | No Railway or payment integration in MVP. |
 | [ADR-0006](decisions/ADR-0006-caching-and-file-storage.md) | Cache immutable assets only; no passenger-data/file storage. |
@@ -221,7 +224,7 @@ The separate API must return `Cache-Control: no-store` for search responses and 
 | [ADR-0010](decisions/ADR-0010-booking-hold-payment-lifecycle.md) | Separate booking and payment states; use bounded holds, idempotency, and reconciliation. |
 | [ADR-0011](decisions/ADR-0011-internal-and-source-identifiers.md) | Use immutable internal IDs and provenance-aware optional external identifier mappings. |
 | [ADR-0012](decisions/ADR-0012-passenger-data-minimization-retention.md) | Minimize and isolate future passenger data; leave retention periods unset until verified obligations are known. |
-| [ADR-0013](decisions/ADR-0013-system-roles-and-access-boundaries.md) | **Accepted:** Passenger, Operator, and Admin boundaries. Steps 1–3 assign `passenger` by default and support server-side `operator`/`admin` role records; Operator functionality and management UI remain future. |
+| [ADR-0013](decisions/ADR-0013-system-roles-and-access-boundaries.md) | **Accepted:** Passenger, Operator, and Admin boundaries. Steps 1–3 assign `passenger` by default and support server-side `operator`/`admin` role records; only the narrow train create/list demo is separately authorized. |
 | [ADR-0014](decisions/ADR-0014-future-authentication-token-strategy.md) | **Accepted future architecture:** BFF, opaque session cookie, server-side sessions, and RBAC. Steps 1–3 use Better Auth in the web app; broader token/API topology remains open. |
 | [ADR-0015](decisions/ADR-0015-sslcommerz-future-payment-gateway.md) | **Accepted future direction:** SSLCOMMERZ Hosted Checkout; verification/webhook details and all payment implementation remain future-only. |
 | [ADR-0016](decisions/ADR-0016-separate-vercel-projects.md) | **Accepted:** Separate Vercel projects for the Next.js frontend and TypeScript API. |
@@ -229,7 +232,8 @@ The separate API must return `Cache-Control: no-store` for search responses and 
 | [ADR-0018](decisions/ADR-0018-passenger-sign-in-step-2.md) | **Accepted and implemented:** Step 2 email/password sign-in; accessible validation; generic invalid-credential errors. Session-aware header, sign-out, protected routes, and role enforcement were superseded by ADR-0019; role names were updated by ADR-0020. |
 | [ADR-0019](decisions/ADR-0019-session-auth-and-role-enforcement.md) | **Accepted and implemented:** Step 3 signup/sign-in/sign-out, persistent sessions, guest-only pages, `/account` and `/admin` guards, and auth-collection initialization. Its role names are updated by ADR-0020. |
 | [ADR-0020](decisions/ADR-0020-passenger-operator-admin-roles.md) | **Accepted and implemented:** application roles `passenger` (default), `operator`, and `admin`; server-only role assignment at signup/sign-in; legacy `user` treated as `passenger`. Its “no role-management UI” statement is narrowed only by ADR-0021's temporary demo. |
-| [ADR-0021](decisions/ADR-0021-temporary-dashboard-and-role-assignment-demo.md) | **Accepted and implemented as a temporary non-MVP demo:** public `/dashboard` preview; session-required, non-admin-only `/dashboard/roles`; server-validated role assignment to the Better Auth `user.role`; planned modules inert. Production management UI and Operator functionality remain out of scope. |
+| [ADR-0021](decisions/ADR-0021-temporary-dashboard-and-role-assignment-demo.md) | **Accepted and implemented as a temporary non-MVP demo:** public `/dashboard` preview; session-required, non-admin-only `/dashboard/roles`; server-validated role assignment to Better Auth. |
+| [ADR-0022](decisions/ADR-0022-owner-scoped-operator-train-demo.md) | **Accepted and implemented as a limited non-MVP exception:** fictional train create/list through a Better Auth-protected BFF, with API-derived creator identity and owner-filtered listing. Edit/delete and operational management remain out of scope. |
 
 ADR status indicates whether a design decision is accepted or proposed; no ADR by itself authorizes implementation. Future payment remains outside the approved MVP.
 

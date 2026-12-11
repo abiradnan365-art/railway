@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-Stage 5 API contract updated to reflect the approved technology baseline: the Next.js frontend and TypeScript API are separate Vercel projects. Updated 7 December 2026: Steps 1–3 account signup, email/password sign-in, sign-out, persistent sessions, and `passenger`/`operator`/`admin` role records with server-side route enforcement are implemented by Better Auth in the web application at `/api/auth/*`; those endpoints are outside this journey-search API contract. The journey API remains a public, unauthenticated, read-only search over static fictional data, with no journey/booking persistence, reservation, payment, or ticket issuance. This documentation does not authorize the remaining MVP.
+Stage 5 API contract updated to reflect the approved technology baseline: the Next.js frontend and TypeScript API are separate Vercel projects. Updated 7 December 2026: Steps 1–3 account signup, email/password sign-in, sign-out, persistent sessions, and `passenger`/`operator`/`admin` role records with server-side route enforcement are implemented by Better Auth in the web application at `/api/auth/*`; those endpoints are outside this journey API contract. The journey-search endpoint remains a public, unauthenticated, read-only search over static fictional data, with no journey/booking persistence, reservation, payment, or ticket issuance. On 12 December 2026, the owner separately authorized a narrow non-MVP Operator demo exception: create fictional train records and list only the signed-in Operator's own records. These records are not journey fixtures and do not enable production schedule, fare, availability, booking, or ticket operations.
 
 The Stage 3/4 future MongoDB booking model is not exposed as an MVP API. SSLCOMMERZ Hosted Checkout is the approved preferred future payment direction, but this does not add payment to the journey scope or authorize integration. Booking/hold/payment/refund operations and payment notifications remain outside the MVP API; merchant onboarding, business rules, callback authentication, and verification details are unresolved.
 
@@ -13,7 +13,7 @@ The normative machine-readable contract is [OpenAPI 3.1](openapi.yaml).
 - **Base path:** `/api/v1`, a logical API contract path. The API deployment origin and browser routing are undecided.
 - **Media type:** request and response JSON use `application/json`; errors use `application/problem+json` following RFC 9457, extended with a stable application `code`.
 - **Transport:** HTTPS in deployed environments.
-- **Authentication/authorization:** none. The sole endpoint is public, read-only search over static fixtures. No cookies, user accounts, roles, or server sessions are introduced.
+- **Authentication/authorization:** journey search is public and read-only. Train-management endpoints are not browser-accessible: the same-origin Next.js BFF validates the Better Auth session and Operator role, then sends a short-lived, HMAC-signed, server-only identity assertion to the API. The API derives the creator from the verified assertion subject; it never trusts an owner ID from request data.
 - **Passenger data:** no passenger details, payment credentials, or booking state are accepted by or returned from this API. The approved demonstration review remains client-side.
 - **Identifiers:** request station IDs and response journey/service IDs are opaque demonstration identifiers, not official Bangladesh Railway codes or ticket numbers.
 - **Station choices:** the frontend must provide bounded origin/destination choices without another API endpoint. Its static choice catalog must use the same opaque station IDs as the API fixtures; the canonical source and build-time synchronization method remain undecided (`MI-021`).
@@ -22,7 +22,8 @@ The normative machine-readable contract is [OpenAPI 3.1](openapi.yaml).
 - **Currency:** sample fares use `BDT` and the display symbol `৳`. Values remain fictional demonstration data, not current fares.
 - **Localized names:** train, station, and class display names include both `en` and `bn` values; the client chooses the active language without another search request.
 - **Zero availability:** include matching trains even when all classes have zero sample seats, mark the journey `UNAVAILABLE`, and mark each zero-count class `UNAVAILABLE`; clients must not allow selection of an unavailable class.
-- **Caching:** search responses should return `Cache-Control: no-store`. They are request-specific and must not be shared-cached.
+- **Persistence:** only the explicitly authorized train demo records are stored in MongoDB. Journey search continues to use static fixtures; no booking, passenger, payment, or ticket data is stored.
+- **Caching:** search and train-list responses return `Cache-Control: no-store`. They are request-specific and must not be shared-cached.
 - **Versioning:** breaking contract changes require a new versioned base path. Additive response changes remain subject to client compatibility review.
 
 ### Separate-project deployment boundary
@@ -34,8 +35,10 @@ The API is deployed from a separate Vercel project. `/api/v1` is the logical con
 | Method and path | Purpose | MVP |
 |---|---|---|
 | `POST /api/v1/journeys/search` | Search static fixtures by origin, destination, and travel date. | Included |
+| `GET /api/v1/trains` | List fictional train records created by the authenticated Operator. Internal BFF-to-API only. | Owner-authorized non-MVP exception |
+| `POST /api/v1/trains` | Create a fictional train record; creator is taken from the authenticated Operator identity. Internal BFF-to-API only. | Owner-authorized non-MVP exception |
 
-No endpoint is defined for account management, booking, seat holds, payment initiation, payment callbacks/IPN/webhooks, ticket issuance, cancellation, refunds, admin data editing, or live Railway integration. The OpenAPI document remains search-only; no gateway endpoint is being added. The TypeScript API framework/runtime and API public origin remain undecided.
+No endpoint is defined for account management, booking, seat holds, payment initiation, payment callbacks/IPN/webhooks, ticket issuance, cancellation, refunds, administrative data editing, or live Railway integration. Train update, individual-read, and delete operations remain future work and must use the same creator scope. The TypeScript API currently uses the existing Express/MongoDB scaffold; deployment/runtime adaptation and API public origin remain undecided.
 
 ## `POST /api/v1/journeys/search`
 
@@ -122,6 +125,40 @@ The API rejects unknown properties to avoid accidentally accepting passenger det
 Values above are schema examples only and are not approved sample schedules, train identities, classes, fares, or availability. Currency is fixed to BDT by the owner; fare amounts remain fictional. `sampleAvailability` is a static fixture value, not calculated from a database or reservation inventory. Include a class with zero sample seats as `UNAVAILABLE`. Set a journey's `availabilityStatus` to `AVAILABLE` if at least one class has a positive sample count, otherwise `UNAVAILABLE`; clients must disable selection for zero-count classes and must not treat a sample count as reservable inventory.
 
 `localTime` is a scheduled wall-clock time in `HH:mm` form in `Asia/Dhaka`. Departure `dayOffset` is always zero because `travelDate` is the local departure date; arrival `dayOffset` indicates the number of calendar days after that date and supports overnight arrival. English and Bangla names are both required fixture fields. Display names remain fictional/sample content and are not official identifiers.
+
+## Operator train demo endpoints
+
+These endpoints implement only the separately authorized demonstration capability. They do not change journey-search fixtures and do not represent operational train management.
+
+### Trust boundary and owner scope
+
+The browser calls same-origin `/api/trains` on the Next.js application. The BFF checks the Better Auth session and the current server-side `operator` role, then signs an assertion with the server-only `INTERNAL_API_SECRET`. It calls the separate API using `RAILWAY_API_URL`; the assertion has issuer `railway-web`, audience `railway-api`, an Operator subject, a method-specific train scope, a 30-second lifetime, and a unique request identifier. The API verifies its HMAC signature, expiration, audience, role, and scope before accessing MongoDB. The browser never receives this assertion or the shared secret.
+
+`createdBy` is persisted from the verified assertion subject. Client bodies containing `createdBy`, `operatorId`, or any other unknown property are rejected. The list query always filters by `createdBy`; no API request parameter can select another owner. The creator identifier is retained in MongoDB but is not returned in train responses. Any future read-by-ID, update, and delete operation must query and mutate with both the record ID and the authenticated `createdBy`.
+
+The BFF rejects cross-origin state-changing requests, bounds the request body to 20 KiB, and uses no-store responses. The API accepts only the internal BFF assertion on train routes; it does not enable credentialed browser CORS. These server-only settings are configured independently in the web and API environments. Production deployment must use HTTPS and a strong secret shared only by the two server workloads.
+
+### `POST /api/v1/trains`
+
+Creates one fictional demo train owned by the authenticated Operator. The JSON object contains exactly:
+
+| Field | Type | Constraints |
+|---|---|---|
+| `name`, `number`, `origin`, `destination` | string | Maximum 160, 80, 160, and 160 characters respectively. Empty strings are accepted; required-field/business validation has not been approved. |
+| `intermediateStops`, `coachClasses`, `sampleFares`, `sampleAvailability` | string | Each is free text, maximum 4,000 characters; values are fictional/demo content only. |
+| `operatingDays` | array of strings | Unique members from Monday through Sunday; zero to seven entries. |
+| `departureTime`, `arrivalTime` | string | Empty or 24-hour `HH:mm`. |
+| `status` | enum or null | `active`, `cancelled`, `temporarily-unavailable`, or `null`. |
+
+Unknown fields are rejected. The server assigns the immutable MongoDB `createdBy`, `createdAt`, and `updatedAt` values. No train-number uniqueness, route policy, fare format, or required-field business rule is assumed. The API returns `201` with the created record excluding `createdBy`.
+
+### `GET /api/v1/trains`
+
+Returns the signed-in Operator's records only, newest first. The database query is always `{ createdBy: authenticatedSubject }`; there is no owner filter parameter. The response is `200` with `{ "data": [...] }`, including an empty array when the Operator has no records. Responses use `Cache-Control: no-store`. This initial endpoint has no pagination contract.
+
+### Train endpoint errors
+
+Responses use `application/problem+json` with a stable `code`. A missing/invalid identity assertion returns `401`; an assertion with the wrong scope returns `401`; missing Operator authorization is blocked by the BFF with `401` or `403`; malformed JSON returns `400`; oversized JSON returns `413`; unsupported media type returns `415`; schema/unknown-property errors return `422`; unavailable identity configuration returns `503`; and unexpected internal failures return a generic `500`. Do not include raw train values, authorization headers, secrets, database errors, or stack traces in error bodies or logs.
 
 ### Validation and errors
 

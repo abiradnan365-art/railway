@@ -2,7 +2,7 @@
 
 ## Status
 
-Updated after project-owner approval dated 4 December 2026. Updated 6–7 December 2026: the owner authorized Steps 1–3 authentication, a scope change from the original guest-only boundary. Updated 11 December 2026: the owner separately authorized a temporary dashboard shell and role-assignment demo. These authorizations do not authorize the remaining MVP. Remaining field-level and test-configuration decisions are called out below.
+Updated after project-owner approval dated 4 December 2026. Updated 6–7 December 2026 for Steps 1–3 authentication. Updated 11 December 2026 for a temporary dashboard shell and role-assignment demo. Updated 12 December 2026 for a separate, limited non-MVP Operator train create/list demo (ADR-0022). None of these authorizations approve the remaining passenger MVP or production train management.
 
 ## MVP objective
 
@@ -12,8 +12,9 @@ Let a passenger create a sample account and search realistic Bangladesh Railway 
 
 - Passenger journey search remains available; account signup, email/password sign-in, persistent sessions, and sign-out are added in Steps 1–3.
 - Email/password signup with full name, email, password, and confirmation; the server assigns the `passenger` role and never accepts a client-supplied role. The `operator` and `admin` roles are assignable only server-side; `admin` is supported for a protected demonstration route.
-- `/account` requires a session; `/admin` requires the server-side `admin` role; `/signin` and `/signup` are guest-only. Email verification, password reset, social login, and Operator functionality are not part of Steps 1–3.
-- A separate temporary dashboard demo is authorized outside the MVP boundary: `/dashboard` is a public preview shell and `/dashboard/roles` requires any signed-in session, not the `admin` role. Role changes are validated server-side and saved to the Better Auth `user` collection. This is recorded in DEC-MVP-016 and does not add Operator functionality, production management modules, or the remaining MVP.
+- `/account` requires a session; `/admin` requires the server-side `admin` role; `/signin` and `/signup` are guest-only. Email verification, password reset, and social login are not part of Steps 1–3.
+- A separate temporary dashboard demo is authorized outside the MVP boundary: `/dashboard` is a public preview shell and `/dashboard/roles` requires any signed-in session, not the `admin` role. Role changes are validated server-side and saved to the Better Auth `user` collection. This is recorded in DEC-MVP-016.
+- A separate, non-MVP Operator exception is authorized by DEC-MVP-017 / ADR-0022: `/dashboard/trains` can create fictional train records and list records created by the current Operator only. The web BFF checks the Better Auth session/role; the API derives ownership from a short-lived signed server assertion. Edit/delete and operational management are not included.
 - The three route corridors: Dhaka–Chattogram, Dhaka–Sylhet, and Dhaka–Rajshahi.
 - Static, fictional schedules, fares, and per-class seat availability, labeled as demonstration data and never represented as live Bangladesh Railway information.
 - Single-train journeys only in the MVP; preserve a design path for future multi-train journeys and a replaceable real-data source.
@@ -47,7 +48,15 @@ Every feature below has acceptance criteria. A feature is not MVP-ready until it
 | MVP-12 | Mobile Lighthouse Performance | Must | For each agreed route/template, run five cold-cache mobile Lighthouse navigation audits with pinned Lighthouse/Chrome versions, default mobile emulation and simulated throttling. Median Performance score per route/template is ≥90. Save versions, configuration, URLs, and all five scores; pin versions and test host before release. |
 | MVP-13 | Static fictional data and no live integration | Must | All schedule, fare, and availability fixtures are fictional and marked demo in every user-facing result/review. With external network disabled, all core flow steps work and network inspection records zero calls to Railway, Rail Sheba, or payment services. |
 | MVP-14 | Extensibility for later multi-train and real data | Must | Before implementation approval, architecture review shows ordered multi-leg itineraries can be represented and the data-source boundary can be replaced without redesigning the passenger flow. MVP still uses static fixtures and single-train journeys. Record the extension path and trade-offs. |
-| MVP-15 | Account authentication (Steps 1–3) | Must | `/signup` collects full name, email, password, and password confirmation. Name is required and password minimum is 8 characters. The server assigns `passenger` and rejects or ignores any client-supplied role; `operator` and `admin` are server-assigned only. `/signin` authenticates an existing account and redirects to a sanitized same-origin `next` path or `/account` on success. Invalid credentials use a generic message. Both forms provide accessible validation and errors. Sessions persist in MongoDB; the header reflects session state and provides sign-out. `/account` requires a session; `/admin` requires the server-side `admin` role; `/signin` and `/signup` are guest-only. No email verification, password reset, social login, or Operator functionality is present. The separate temporary dashboard/role-assignment demo is outside MVP-15 and is recorded in DEC-MVP-016. |
+| MVP-15 | Account authentication (Steps 1–3) | Must | `/signup` collects full name, email, password, and password confirmation. Name is required and password minimum is 8 characters. The server assigns `passenger` and rejects or ignores any client-supplied role; `operator` and `admin` are server-assigned only. `/signin` authenticates an existing account and redirects to a sanitized same-origin `next` path or `/account` on success. Invalid credentials use a generic message. Both forms provide accessible validation and errors. Sessions persist in MongoDB; the header reflects session state and provides sign-out. `/account` requires a session; `/admin` requires the server-side `admin` role; `/signin` and `/signup` are guest-only. No email verification, password reset, or social login is present. The dashboard demos remain outside MVP-15 (DEC-MVP-016/017). |
+
+## Owner-authorized non-MVP exception
+
+This limited exception does not change MVP priorities or approve broader Operator functionality.
+
+| ID | Capability | Owner authorization | Measurable acceptance criteria |
+|---|---|---|---|
+| EX-OP-01 | Fictional train create/list demo | 12 December 2026; ADR-0022 | A signed-in `operator` can create a fictional record and see it in their list. Anonymous, passenger, and admin users cannot use the BFF capability. Creator identity is derived server-side, never accepted from the browser. Listing returns only the authenticated creator's records, including when another Operator has records. Records are stored with creator and timestamps. Request validation rejects unknown/oversized input, and errors do not expose secrets or internal details. No edit, delete, individual-record read, booking, or live Railway integration is present. Field requiredness and railway business rules remain unresolved. |
 
 ## MoSCoW summary
 
@@ -77,6 +86,7 @@ Every feature below has acceptance criteria. A feature is not MVP-ready until it
 - Admin console, operational control panel, or nationwide completeness.
 - International train booking.
 - Email verification, password reset, social login, Operator functionality or operator-specific access, and production management dashboards. The temporary dashboard/role-assignment demo is a separate non-MVP exception (DEC-MVP-016); it does not make management dashboards part of the MVP.
+- Broader Operator operations, including editing/deleting train records, operational schedule/fare/availability management, and access to another Operator's data. The separate fictional train create/list demo is the limited non-MVP exception in DEC-MVP-017 / ADR-0022.
 
 ## Business and technical constraints
 
@@ -117,8 +127,9 @@ Every feature below has acceptance criteria. A feature is not MVP-ready until it
 | DEC-MVP-012 | Add Better Auth + MongoDB passenger signup for Step 1; new accounts default to `passenger` server-side; no sign-in or role-management UI yet. | Approved 6 December 2026; role naming superseded by DEC-MVP-014 and then DEC-MVP-015. |
 | DEC-MVP-013 | Add Better Auth email/password sign-in for Step 2; generic invalid-credential errors; redirect to `/`; no session-aware header, recovery, verification, social login, or role-management UI. | Approved 7 December 2026; superseded for session behavior by DEC-MVP-014. |
 | DEC-MVP-014 | Complete session authentication for Step 3: signup/sign-in/sign-out, persistent MongoDB sessions, guest-only auth pages, protected `/account`, admin-only `/admin`, sanitized `next` redirects, session-aware header, server-assigned `user` default, and server-side `admin` enforcement. | Approved and implemented 7 December 2026; role naming superseded by DEC-MVP-015; no Operator functionality or management UI. |
-| DEC-MVP-015 | Use application roles `passenger` (default), `operator`, and `admin`. New accounts receive `passenger`; `operator` and `admin` are assigned only server-side. Legacy `user` records are treated as `passenger`. | Approved and implemented 9 December 2026; no Operator functionality or operator route. The temporary role-assignment demo is recorded in DEC-MVP-016 and does not change the role model. |
+| DEC-MVP-015 | Use application roles `passenger` (default), `operator`, and `admin`. New accounts receive `passenger`; `operator` and `admin` are assigned only server-side. Legacy `user` records are treated as `passenger`. | Approved and implemented 9 December 2026. A narrow Operator train create/list route was separately authorized by DEC-MVP-017; no broader Operator role capability is implied. The temporary role-assignment demo is recorded in DEC-MVP-016. |
 | DEC-MVP-016 | Add a temporary dashboard shell and role-assignment demo outside the MVP boundary. `/dashboard` is a public preview; `/dashboard/roles` requires any signed-in session, is not administrator-only, validates submitted roles server-side, and writes the Better Auth `user.role` in MongoDB. Other dashboard modules stay inert. | Authorized and implemented 11 December 2026 per ADR-0021; demonstration only. Not authorization for the remaining MVP, production management UI, audit logging, or Operator functionality. |
+| DEC-MVP-017 | Add a non-MVP Operator train demo: create fictional records and list only those created by the signed-in Operator, through a Better Auth-protected BFF and a separate API that derives owner identity from a short-lived signed assertion. | Owner-authorized 12 December 2026 per ADR-0022. Does not authorize edit/delete, operational train management, real schedules, or the remaining MVP. Train-field business rules remain open. |
 
 ## Remaining blockers before the next stage
 

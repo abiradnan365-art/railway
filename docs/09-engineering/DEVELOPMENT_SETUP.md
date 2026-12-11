@@ -2,13 +2,13 @@
 
 ## Status and prerequisites
 
-This document describes a future local setup for two applications: a Next.js + TypeScript + shadcn/ui frontend and a separate TypeScript API. The current workspace contains documentation only and is not a Git repository; there is no application manifest, lockfile, environment file, or runnable script. Vercel is the selected deployment platform, but no projects exist. Do not run setup or install dependencies until implementation is explicitly authorized.
+The repository now contains the documentation, a Next.js + TypeScript + shadcn/ui frontend in `web/`, and a separate TypeScript/Express API in `api/`. Steps 1–3 authentication, the temporary dashboard demo, and the owner-authorized non-MVP train create/list demo are implemented. The API requires MongoDB configuration at runtime; no live database or Vercel deployment is verified by these instructions. Frontend and API remain independent deployables.
 
 | Prerequisite | Guidance |
 |---|---|
-| Runtime | Select an Active or Maintenance LTS Node.js release supported by the approved Next.js frontend and chosen TypeScript API framework/runtime. Pin versions for both applications. |
-| Package manager | **Open decision.** Choose single-repository workspace/lockfile strategy or separate application repositories; if a monorepo is selected, define how both Vercel project roots install compatible dependencies. |
-| Source control | Git and an approved GitHub repository/remote. The current folder has no Git metadata; initializing it is outside this documentation task. |
+| Runtime | Use an Active or Maintenance LTS Node.js release compatible with the installed Next.js and Express/TypeScript toolchains; record/pin the version before deployment. |
+| Package manager | `npm` is currently used in `web/` and `api/`; each application has its own package manifest. Confirm lockfile and deployment-root policy before CI/Vercel setup. |
+| Source control | Git is initialized for this repository; `web/` is a separate Git repository. Preserve the existing repository boundary. |
 | Editor | Any editor with TypeScript and ESLint support; editor extensions are optional conveniences, not build dependencies. |
 | Browser | Use the owner-approved browser/viewport matrix once selected in Stage 8 planning inputs. |
 
@@ -16,35 +16,33 @@ Node.js release guidance recommends production use of Active or Maintenance LTS 
 
 ## Future first-run sequence
 
-Only after the implementation stage is authorized and a repository/toolchain is created:
+Run each application from its own directory after installing dependencies from its own lockfile:
 
-1. Clone the approved repository and use the exact Node.js version recorded in the project version file.
-2. Install from the committed lockfile using the approved workspace/package-manager strategy.
-3. Copy `.env.example` to the framework's ignored local `.env.local` file if local configuration is needed.
-4. Start the development server and run the project's documented lint, type-check, unit, integration, and E2E scripts.
-5. Before submitting changes, verify the same checks that CI will enforce.
+1. `cd web; npm ci`, configure ignored `web/.env.local` from `.env.example`, then run `npm run dev`. Web checks: `npm run lint`, `npm run typecheck`, and `npm run build`.
+2. `cd api; npm ci`, configure the API environment from `.env.example`, then run `npm run dev`. API checks: `npm test`, `npm run typecheck`, and `npm run build`.
+3. Configure `RAILWAY_API_URL` in the web environment to the API origin, and configure `MONGODB_URI` plus the same `INTERNAL_API_SECRET` in both server environments. Use only a local or isolated test database for development.
 
-The command names and scripts are intentionally not specified as executable today because no package manifest or test toolchain exists yet.
+The repo has no live MongoDB integration test or verified Vercel deployment. Do not describe those as validated by the unit/build checks.
 
 ## Environment and configuration policy
 
 | Environment | Purpose | Data and integrations |
 |---|---|---|
-| Local development | Run frontend and API together and inspect their contract/integration | Fictional static fixtures only; no Atlas, Better Auth, email, payment, real passenger dataset, Railway API, or analytics |
+| Local development | Run frontend and API together; auth and authorized train-demo paths use MongoDB | Synthetic accounts and fictional train data only; use a local/isolated MongoDB database; no Railway, email, or payment integration |
 | CI/test | Reproducible validation of both applications and their integration | Synthetic data; no production secrets/passenger data; only expected frontend-to-API requests and approved dependency sources |
-| Staging | Verify compatible frontend/API release candidates on Vercel | Same product boundaries as MVP; synthetic fixtures only; separate project environments and credentials from production |
-| Production | Serve the independent demonstration through two Vercel projects | Static fictional fixtures; no persistence or integrations; HTTPS and operational monitoring configured per project |
+| Staging | Verify compatible frontend/API release candidates on two Vercel projects | Isolated test data and separate project credentials; no Railway, email, or payment integration |
+| Production | Serve the independent demonstration through two Vercel projects, if separately configured and approved | Fictional data only; auth and limited train-demo persistence use MongoDB; HTTPS and operational monitoring configured per project |
 
 Use the same immutable build artifact when promoting between environments where the selected host supports it. Keep environment-specific server configuration outside the artifact. Because `NEXT_PUBLIC_*` values are inlined at build time, do not use them for secrets or values expected to vary after build.
 
 ### Environment variables
 
-- No application-specific secret is required by the approved MVP. If the browser directly calls the API, a public API base URL may be needed; if a same-origin proxy is selected, configuration differs. Decide before implementation.
+- The authorized train demo requires server-side `MONGODB_URI`, optional `MONGODB_DB` (default `railwayDB`), `API_PORT` (local API default 5000), `RAILWAY_API_URL` in the web project, and the same high-entropy `INTERNAL_API_SECRET` in both projects. The web application also requires its Better Auth secret and database URI. These values must not be exposed with `NEXT_PUBLIC_*`.
 - Next.js loads `.env*` files from the project root, including when source code is under `src/`. Ignore local `.env*` files except a safe `.env.example`.
 - `NODE_ENV` is framework/build controlled. Do not use it as an arbitrary deployment-name variable.
 - `PORT` and other host-provided settings are deployment-specific; document them only after selecting the host.
 - `NEXT_PUBLIC_*` is a public build-time interface, not a secret store. Add a variable there only when its value is safe to disclose to every browser user.
-- Do not add Atlas connection strings/credentials, Better Auth secrets, email-provider credentials, SSLCOMMERZ keys, Railway credentials, or analytics keys to the MVP environment. Future server secrets belong only to the API project's server-side environment; frontend build variables are public.
+- Keep `MONGODB_URI`, `BETTER_AUTH_SECRET`, and `INTERNAL_API_SECRET` server-side and out of source, browser bundles, and logs. API and web environment values must be isolated by deployment environment. Email-provider, SSLCOMMERZ, and Railway credentials remain out of scope.
 - When a future required setting is approved, document its purpose, owner, required/optional status, and exposure boundary in `.env.example` without putting a real value there. Validate required server settings at startup.
 
 ### Secrets
@@ -68,8 +66,8 @@ Use deterministic fixtures and a fixed timezone (`Asia/Dhaka`) in date-sensitive
 
 ## Operational assumptions to resolve before implementation
 
-- Exact Node.js/Next.js and API framework/runtime versions, package manager/workspace layout, and test-tool versions.
-- Repository hosting, branch protection, CI provider, Vercel project roots/domains/regions, frontend/API origin or proxy, CORS allowlist, environment layout, and deployment/rollback mechanism.
+- Exact Node.js/Next.js and API framework/runtime versions, lockfile policy, Vercel project roots/domains/regions, frontend/API origin, deployment/rollback mechanism, and API hosting adapter.
+- API and web MongoDB Atlas connection method, credentials and network access, production `INTERNAL_API_SECRET` provisioning/rotation, and API origin allowlist.
 - Better Auth session architecture, MongoDB Atlas network/region/credential setup, transactional email provider, and SSLCOMMERZ callback verification remain future-scope decisions.
 - Browser support matrix and Lighthouse configuration.
 - Whether a production monitoring service is permitted; if so, its data collection and retention must satisfy the approved privacy requirements.

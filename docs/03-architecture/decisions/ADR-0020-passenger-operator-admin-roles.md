@@ -45,10 +45,18 @@ session can change roles during that demo; this is explicitly temporary and must
 be replaced with administrator-only, audited role management before shared or
 production use.
 
+## Addendum (12 December 2026)
+
+[ADR-0022](ADR-0022-owner-scoped-operator-train-demo.md) separately authorizes a
+limited non-MVP Operator capability: create fictional train records and list
+only records created by the current Operator through a Better Auth-protected
+BFF and owner-scoped API. It does not change the three-role model or authorize
+editing, deletion, or operational train management.
+
 ## Out of scope
 
-- Operator functionality, dashboards, train/fare/availability management, or
-  operator route.
+- Operator functionality beyond the narrow train create/list exception in
+  ADR-0022, including operational train/fare/availability management.
 - Production role-management or user-management UI. The temporary dashboard
   exception is recorded in ADR-0021.
 - Operator or Admin email verification, MFA, impersonation, suspension, or
@@ -59,8 +67,8 @@ production use.
 ## Consequences
 
 - New accounts are identified as passengers by default.
-- An account with the `operator` role can be stored and displayed, but no
-  operator resources or UI exist yet.
+- An account with the `operator` role can use only the separately authorized
+  fictional train create/list demo; broader operator resources remain future.
 - An account with the `admin` role can access `/admin`; an operator cannot.
 - Existing `user` records remain safe and display as Passenger. A later
   server-side data migration may rewrite them to `passenger` without changing

@@ -4,6 +4,11 @@
 - **Date:** 11 December 2026
 - **Decision owners:** Project owner
 
+**Scope note:** ADR-0022 later authorized a narrow Operator train create/list
+demo with creator ownership. That exception supersedes this ADR's exclusion of
+all Operator functionality only to the extent defined in ADR-0022. It does not
+authorize the broader management capabilities excluded below.
+
 ## Context
 
 The owner asked for the dashboard shell and navigation to be built now, with only
@@ -48,8 +53,9 @@ Add a temporary dashboard area to the existing Next.js web application:
 - Administrator-only protection for `/dashboard` or `/dashboard/roles`.
 - Self-escalation prevention, approval/rollback, last-administrator protection,
   audit logging, impersonation, suspension, and account support workflows.
-- Operator functionality, operator dashboards, train/fare/availability
-  management, and operator-scoped access.
+- Operator functionality beyond the narrow train create/list demo defined in
+  ADR-0022, including operator dashboards, train editing/deletion, and
+  operational fare/availability management.
 - The planned `Operators`, `Schedules`, `Fares`, `Availability`, and `Settings`
   pages.
 - Production management UI, production authorization policy, journey/booking

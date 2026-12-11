@@ -2,7 +2,7 @@
 
 ## Status
 
-Stage 2 requirements revised from the project owner's decisions dated 4 December 2026. Updated 6 December 2026: the owner authorized Step 1 passenger account signup. Updated 7 December 2026: the owner authorized Step 2 email/password sign-in and Step 3 complete session authentication, sign-out, protected routes, and role enforcement. Updated 9 December 2026: application roles are `passenger` (default), `operator`, and `admin`. Those authorizations are limited to authentication and do not authorize the remaining MVP. The MVP direction below is approved; unresolved field-level and test-configuration details remain open.
+Stage 2 requirements revised from the project owner's decisions dated 4 December 2026. Updated 6–9 December 2026 for Steps 1–3 authentication and roles. Updated 12 December 2026: the owner separately authorized a non-MVP Operator demo that creates fictional train records and lists only records created by the current Operator (ADR-0022). This exception does not authorize production train management or the remaining passenger MVP; unresolved train-field business rules remain open.
 
 ## Scope basis and assumptions
 
@@ -33,13 +33,13 @@ The prototype remains independent and must not present any sample information as
 | Role | Status | Permissions in approved MVP | Not permitted / not in scope |
 |---|---|---|---|
 | Passenger (application role `passenger`) | Approved; default role for account signup, sign-in, and session in Steps 1–3 | Create a passenger account with name, email, and password; sign in and out; access `/account`; search the three sample corridors, select a travel date and class, enter only the approved passenger-detail fields, and review the journey. | Roles are not self-assigned at signup or sign-in. The temporary dashboard demo can change roles after a server-validated session and form submission; this is not production authorization. No real reservation, payment, ticket issuance, confirmed-booking claim, cancellation, or refund. |
-| Operator (application role `operator`) | Server-side role record supported; no operator functionality or MVP access | Manage only assigned operator schedules/fares/availability under a future approved workflow. | No operator dashboard, operator route, or operator access in the current demonstration. The temporary role page can display the role but grants no operator capability. |
+| Operator (application role `operator`) | Server-side role; separately authorized non-MVP demo at `/dashboard/trains` can create fictional records and list only those created by the signed-in Operator. | Future: edit/delete and operational schedule/fare/availability management under separately approved requirements. | Cannot access another Operator's train records, set the creator identity, manage users/operators/configuration, or access passenger/payment/booking data. |
 | Sample-data curator | Internal responsibility; named owner TBD; not an app role | Prepare/review static fictional schedule, fare, and availability fixtures and their demo labels. | No live-data claims or user-facing admin permissions in the MVP. |
 | System administrator/support agent (application role `admin`) | Server-side role enforcement in Step 3; temporary dashboard demo is not administrator-only | Access the protected `/admin` demonstration route when the role is assigned server-side. | No production admin console, production role management, user management, support workflow, or operational booking override. `/dashboard/roles` is temporarily session-required only; it must be administrator-only before production. |
 
 Permissions for passenger details, including exact fields and retention, remain subject to the open decisions below.
 
-**Temporary dashboard exception (11 December 2026):** `/dashboard` is a public preview shell. `/dashboard/roles` requires any signed-in session, not the `admin` role, and lets a signed-in demo account assign `passenger`, `operator`, or `admin`. The server action validates the submitted role against the three application roles and updates the Better Auth `user` collection. The dashboard has no audit log, self-escalation prevention, approval workflow, or Operator functionality, and the planned modules are inert. This exception is governed by ADR-0021 and DEC-MVP-016; it does not expand the MVP or authorize production management UI.
+**Temporary dashboard exceptions:** the 11 December 2026 preview and role-assignment demo are governed by ADR-0021/DEC-MVP-016. The 12 December 2026 `/dashboard/trains` create/list capability is governed by ADR-0022; it persists fictional demo records and enforces creator ownership through a Better Auth-verified BFF and the separate API. Both remain outside the passenger MVP. The role-assignment demo is still not administrator-only and has no audit log; the train demo does not include editing, deletion, or operational management.
 
 ## Functional requirements
 
@@ -68,6 +68,7 @@ Permissions for passenger details, including exact fields and retention, remain 
 | R-F-021 | The site header shall expose Sign in and Sign up for guests and a session-aware account and Sign out action for authenticated users. `/signin` shall authenticate an existing account and redirect to a sanitized same-origin `next` path or `/account` on success. | Must | Step 2 behavior updated by Step 3, owner-approved 7 December 2026. Client validation and accessible errors are required; invalid credentials shall use a generic message to limit account enumeration. Email verification, password reset, and social login are not included. |
 | R-F-022 | Authentication secrets and database credentials shall not be committed; `.env.local` shall be ignored and `.env.example` shall contain placeholders only. | Must | Step 1 security and repository hygiene. Real MongoDB/Better Auth values are supplied locally or by the deployment environment. |
 | R-F-023 | Protected routes shall require a valid server-side session. `/admin` shall additionally require the server-side `admin` role; an authenticated non-admin, including an `operator`, shall be redirected without receiving admin content. `/signin` and `/signup` shall redirect authenticated users to `/account`. Sign-out shall invalidate the session. | Must | Step 3, owner-approved 7 December 2026; role set updated 9 December 2026. Route decisions use the Better Auth session and MongoDB role, never a client-supplied role. |
+| R-F-024 | Outside the passenger MVP, the authorized Operator demo shall allow an authenticated `operator` to create fictional train records and list only records created by that Operator. | Owner-authorized non-MVP exception | 12 December 2026; API and UI behavior is limited to create/list. Empty fields remain allowed pending field-level approval; no edit/delete or operational schedule behavior is implied. |
 
 ## Non-functional requirements
 
@@ -85,6 +86,7 @@ The owner-approved goals below use measurable proposed test conditions. Tool ver
 | R-NF-008 | All displayed schedule, fare, and availability values shall remain explicitly fictional demonstration data; class options shall not imply actual Railway availability. | Must | Audit every visible result/review value; schedules, fares, and availability are labeled demo data, and class options are identified as sample choices. Zero claims of live/official/current values are allowed. |
 | R-NF-009 | The architecture shall support a future multi-leg itinerary and replaceable real-data source. | Must | Before implementation approval, architecture review verifies ordered itinerary legs are representable, data access is isolated behind a replaceable boundary, and current MVP remains static/single-train. The design review records the extension path and trade-offs. |
 | R-NF-010 | The final review outcome shall not be persisted or represented as a real booking. | Must | The exact R-F-009 notice appears after final review; no ticket/booking identifier is generated and no completed booking is found after reload/new session. |
+| R-NF-011 | The Operator train demo shall derive immutable creator identity from a server-verified Operator session and enforce owner isolation on every train list/read/write query. | Owner-authorized non-MVP exception | BFF verifies Better Auth session and role; API accepts only a short-lived signed server assertion; create ignores/rejects client ownership fields; list query filters by authenticated creator; tests confirm one Operator cannot list another's records. |
 
 ## Business rules and constraints
 
@@ -96,6 +98,7 @@ The owner-approved goals below use measurable proposed test conditions. Tool ver
 | R-BR-004 | No real or simulated payment success, ticket generation, reservation, cancellation, or refund occurs in the MVP. | Owner-approved or explicitly excluded. |
 | R-BR-005 | Only single-train journeys are offered in the MVP; multi-train journeys are a future extension. | Owner-approved. |
 | R-BR-006 | Passenger details are limited to what is necessary for the demo and approved by the owner; payment credentials are never collected. | Owner-approved principle; field list and retention are open. |
+| R-BR-007 | Train records created by the temporary Operator demo are fictional and belong only to the Operator identity that created them; demo records are not official schedules or live availability. | Owner-approved 12 December 2026; editing/deletion and train-field business rules remain future/open. |
 
 ## Technical constraints
 
@@ -108,6 +111,7 @@ The owner-approved goals below use measurable proposed test conditions. Tool ver
 | R-TC-005 | Use fictional sample schedules, fares, and availability for the approved three corridors. | No source values may be presented as live Railway information. |
 | R-TC-006 | Preserve extension points for future multi-train itineraries and real-data integration. | Design review must show an extension path; no integration is implemented now. |
 | R-TC-007 | Technology stack, deployment target, supported browsers, and data hosting location are not specified. | Architecture and test-environment requirements remain open. |
+| R-TC-008 | Train demo create/list calls pass through the same-origin web BFF; the separate API trusts only a short-lived server-signed Operator assertion and must not accept creator identity from the browser. | Shared server secret and API URL are environment configuration; rotate/protect the secret and use HTTPS in deployed environments. |
 
 ## Missing information and decisions
 

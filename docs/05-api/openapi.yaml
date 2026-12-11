@@ -2,17 +2,24 @@ openapi: 3.1.0
 info:
   title: Railway Booking Demonstration API
   version: 1.0.0
-  summary: Read-only search over fictional railway demonstration fixtures.
+  summary: Fictional journey search and owner-scoped Operator train demo endpoints.
   description: >-
-    Guest-only MVP API. It does not create reservations, bookings, tickets, or
-    payments and does not call Bangladesh Railway or payment providers.
+    Journey search is a public, read-only MVP endpoint over fictional fixtures.
+    It does not create reservations, bookings, tickets, or payments and does
+    not call Bangladesh Railway or payment providers. A separately authorized
+    non-MVP exception allows authenticated Operators to create fictional train
+    demo records and list only their own records through the Next.js BFF.
     The frontend and this API deploy as separate Vercel projects. The API's
-    production origin and browser routing/CORS policy are not selected.
+    production origin and deployment adapter remain unresolved. Train browser
+    requests use a same-origin BFF; the BFF verifies Better Auth session and
+    role, then signs a short-lived internal assertion for the API.
     The relative server URL below is the logical contract base path only.
     SSLCOMMERZ Hosted Checkout is the approved preferred future payment
     direction; no payment or notification endpoint is part of this contract.
-    Better Auth, MongoDB Atlas, and transactional email are future technology
-    directions only and are not used by the guest-only, database-free MVP.
+    Better Auth and MongoDB are implemented for Steps 1-3 authentication in
+    the web application. MongoDB persistence for train demo records is limited
+    to the owner-authorized Operator exception; journey search remains
+    database-free.
     Request dates and schedule times use Asia/Dhaka. Sample fares use BDT (৳).
     Display names are supplied in English and Bangla.
 servers:
@@ -21,6 +28,8 @@ servers:
 tags:
   - name: Journeys
     description: Read-only search over static fictional journey fixtures.
+  - name: Trains
+    description: Owner-scoped fictional train demo records; internal BFF calls only.
 paths:
   /journeys/search:
     post:
@@ -172,7 +181,93 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /trains:
+    get:
+      operationId: listOwnDemoTrains
+      tags:
+        - Trains
+      summary: List the authenticated Operator's train demo records
+      description: >-
+        Internal BFF-to-API operation. The API verifies a short-lived
+        server-signed Operator assertion and always filters records by its
+        subject. No owner ID is accepted from a query parameter.
+      security:
+        - InternalOperatorAssertion: []
+      responses:
+        "200":
+          description: The authenticated Operator's records, newest first.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+              description: Operator-owned data must not be cached.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrainListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      operationId: createOwnDemoTrain
+      tags:
+        - Trains
+      summary: Create a fictional train demo record
+      description: >-
+        Internal BFF-to-API operation. Creator identity is derived from the
+        verified assertion subject and stored as createdBy. Unknown properties,
+        including client-supplied owner identifiers, are rejected. This
+        operation does not create or alter journey-search fixtures or live
+        railway data.
+      security:
+        - InternalOperatorAssertion: []
+      requestBody:
+        required: true
+        description: JSON body limited to 20 KiB; unknown properties are rejected.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TrainCreateRequest"
+      responses:
+        "201":
+          description: The fictional train demo record was created.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrainResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/InvalidTrain"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
 components:
+  securitySchemes:
+    InternalOperatorAssertion:
+      type: http
+      scheme: bearer
+      bearerFormat: HMAC-signed short-lived assertion
+      description: >-
+        Server-only credential issued by the web BFF after Better Auth session
+        and Operator-role validation. Assertions are audience-bound,
+        method-scope-bound, and valid for 30 seconds. Never expose to browsers.
   parameters:
     RequestId:
       name: X-Request-ID
@@ -193,7 +288,7 @@ components:
         type: string
   responses:
     BadRequest:
-      description: Malformed JSON, invalid request framing, or malformed X-Request-ID.
+      description: Malformed JSON or invalid request framing; malformed X-Request-ID applies only where that header is defined.
       content:
         application/problem+json:
           schema:
@@ -204,7 +299,7 @@ components:
             status: 400
             code: MALFORMED_JSON
     PayloadTooLarge:
-      description: Request body exceeds 4 KiB.
+      description: Request body exceeds the endpoint-specific size limit.
       content:
         application/problem+json:
           schema:
@@ -231,6 +326,18 @@ components:
             errors:
               - field: destinationStationId
                 code: STATIONS_MUST_DIFFER
+    Unauthorized:
+      description: Missing, invalid, expired, wrong-role, or wrong-scope internal assertion.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    InvalidTrain:
+      description: Train fields have invalid types, values, lengths, or unknown properties.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
     RateLimited:
       description: >-
         Rate limit exceeded. Proposed initial limit is 60 requests per minute
@@ -267,6 +374,189 @@ components:
           schema:
             $ref: "#/components/schemas/Problem"
   schemas:
+    TrainCreateRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - number
+        - origin
+        - destination
+        - intermediateStops
+        - operatingDays
+        - departureTime
+        - arrivalTime
+        - coachClasses
+        - sampleFares
+        - sampleAvailability
+        - status
+      properties:
+        name:
+          type: string
+          maxLength: 160
+          description: Fictional demo train name; empty values remain allowed pending field requirements.
+        number:
+          type: string
+          maxLength: 80
+          description: Fictional demo identifier, not an official train number.
+        origin:
+          type: string
+          maxLength: 160
+          description: Fictional demo station name.
+        destination:
+          type: string
+          maxLength: 160
+          description: Fictional demo station name.
+        intermediateStops:
+          type: string
+          maxLength: 4000
+          description: Free-text fictional stop and stop-time details.
+        operatingDays:
+          type: array
+          maxItems: 7
+          uniqueItems: true
+          items:
+            type: string
+            enum:
+              - Monday
+              - Tuesday
+              - Wednesday
+              - Thursday
+              - Friday
+              - Saturday
+              - Sunday
+        departureTime:
+          type: string
+          maxLength: 5
+          pattern: "^(?:(?:[01][0-9]|2[0-3]):[0-5][0-9])?$"
+        arrivalTime:
+          type: string
+          maxLength: 5
+          pattern: "^(?:(?:[01][0-9]|2[0-3]):[0-5][0-9])?$"
+        coachClasses:
+          type: string
+          maxLength: 4000
+          description: Free-text fictional class details.
+        sampleFares:
+          type: string
+          maxLength: 4000
+          description: Free-text fictional sample fares, not official fares.
+        sampleAvailability:
+          type: string
+          maxLength: 4000
+          description: Free-text fictional sample availability, not live inventory.
+        status:
+          type:
+            - string
+            - "null"
+          enum:
+            - active
+            - cancelled
+            - temporarily-unavailable
+            - null
+    TrainResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+      properties:
+        data:
+          $ref: "#/components/schemas/TrainRecord"
+    TrainListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrainRecord"
+    TrainRecord:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - number
+        - origin
+        - destination
+        - intermediateStops
+        - operatingDays
+        - departureTime
+        - arrivalTime
+        - coachClasses
+        - sampleFares
+        - sampleAvailability
+        - status
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          description: Opaque MongoDB-generated train record identifier.
+        name:
+          type: string
+          maxLength: 160
+        number:
+          type: string
+          maxLength: 80
+        origin:
+          type: string
+          maxLength: 160
+        destination:
+          type: string
+          maxLength: 160
+        intermediateStops:
+          type: string
+          maxLength: 4000
+        operatingDays:
+          type: array
+          maxItems: 7
+          uniqueItems: true
+          items:
+            type: string
+            enum:
+              - Monday
+              - Tuesday
+              - Wednesday
+              - Thursday
+              - Friday
+              - Saturday
+              - Sunday
+        departureTime:
+          type: string
+          maxLength: 5
+        arrivalTime:
+          type: string
+          maxLength: 5
+        coachClasses:
+          type: string
+          maxLength: 4000
+        sampleFares:
+          type: string
+          maxLength: 4000
+        sampleAvailability:
+          type: string
+          maxLength: 4000
+        status:
+          type:
+            - string
+            - "null"
+          enum:
+            - active
+            - cancelled
+            - temporarily-unavailable
+            - null
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      description: >-
+        `createdBy` is persisted from the verified Operator assertion subject
+        but intentionally omitted from the response. Every read is owner-scoped.
     JourneySearchRequest:
       type: object
       additionalProperties: false
@@ -535,6 +825,14 @@ components:
             - RATE_LIMITED
             - INTERNAL_ERROR
             - SERVICE_UNAVAILABLE
+            - INVALID_INTERNAL_IDENTITY
+            - INTERNAL_AUTH_NOT_CONFIGURED
+            - INVALID_TRAIN
+            - FORBIDDEN
+            - PAYLOAD_TOO_LARGE
+            - CROSS_ORIGIN_REQUEST
+            - SESSION_UNAVAILABLE
+            - UPSTREAM_UNAVAILABLE
           description: Stable machine-readable application code.
         traceId:
           type: string
