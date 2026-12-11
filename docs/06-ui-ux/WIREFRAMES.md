@@ -4,7 +4,7 @@
 
 These structural wireframes describe proposed MVP screens and states. The three-role model and access boundaries are approved as of 4 December 2026; the remaining wireframe details are proposals, not implementation instructions or pixel-perfect visual designs. Mermaid flow diagrams and responsive ASCII sketches are used as actual visual wireframes supported by this documentation environment.
 
-Only the guest Passenger search-to-final-review flow is in scope. Passenger, Operator, and Admin are defined as system roles, but Operator and Admin experiences are future scope. There is no seat map, seat number selection, checkout/payment, ticket confirmation, Operator UI, or Admin UI in the approved MVP.
+Only the guest Passenger search-to-final-review flow is in scope. Passenger, Operator, and Admin are defined as system roles; Steps 1–3 add the account, session, and minimal `/admin` role-enforcement screens. A temporary, non-MVP dashboard preview and session-required role-assignment page are recorded in ADR-0021. Operator experiences and production Admin management screens remain future scope. There is no seat map, seat number selection, checkout/payment, ticket confirmation, Operator UI, or production Admin management UI in the approved MVP.
 
 ## Shared responsive shell
 
@@ -66,9 +66,21 @@ flowchart TB
     end
 ```
 
-## Operator and Admin screens (future scope only)
+## Operator and production Admin management screens (future scope only)
 
-No visual screens or dashboards are specified for these roles in this MVP. Future Operator views may manage schedules, fares, and availability only within that Operator's assigned scope and an approved review/publication workflow. Future Admin views may manage users, Operators, and an allowlist of system configuration. These capabilities require approved workflows, server-enforced access boundaries, audit requirements, and separate wireframes before design or implementation. Neither role receives passenger/payment data or cross-operator access by default.
+No production management screens or dashboards are specified for these roles in this MVP. The minimal `/admin` route is a server-side role-enforcement demonstration and manages nothing. Future Operator views may manage schedules, fares, and availability only within that Operator's assigned scope and an approved review/publication workflow. Future Admin views may manage users, Operators, and an allowlist of system configuration. These capabilities require approved workflows, server-enforced access boundaries, audit requirements, and separate wireframes before design or implementation. Neither role receives passenger/payment data or cross-operator access by default.
+
+### Temporary dashboard and role-assignment demo (implemented 11 December 2026)
+
+This is a non-MVP demonstration, not an approved management console:
+
+1. `/dashboard`: public preview shell with a dark desktop sidebar, mobile navigation, account role totals, temporary-access status, and disabled planned modules.
+2. `/dashboard/roles` for guests: sign-in prompt and no role data. `/dashboard/roles` for any signed-in account: temporary-access warning, role totals, demo-account list, per-account role selector, save action, and success/error feedback.
+3. `/dashboard/roles` is not administrator-only yet. The server re-checks the session and validates the submitted role before writing.
+4. `Operators`, `Schedules`, `Fares`, `Availability`, and `Settings` are labelled as planned and have no pages.
+5. `/admin` remains administrator-only and is linked from the dashboard only for administrators.
+
+Before production, replace the session-only guard with administrator-only access, add audited changes and self-escalation/last-administrator safeguards, and design the remaining modules through separate approval.
 
 ### Page hierarchy
 

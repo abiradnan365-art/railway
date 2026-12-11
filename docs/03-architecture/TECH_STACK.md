@@ -2,11 +2,11 @@
 
 ## Status
 
-The project owner approved this baseline: Next.js + TypeScript + shadcn/ui frontend; separate TypeScript API; MongoDB Atlas; Better Auth; SSLCOMMERZ Hosted Checkout; transactional email; and two Vercel projects. This is technology direction, not implementation authorization. The approved guest-only, database-free, no-payment MVP remains unchanged. Exact versions, API framework/runtime, package manager, email provider, Better Auth session topology, Vercel project configuration, and CI service remain undecided. No dependencies have been installed.
+The project owner approved this baseline: Next.js + TypeScript + shadcn/ui frontend; separate TypeScript API; MongoDB Atlas; Better Auth; SSLCOMMERZ Hosted Checkout; transactional email; and two Vercel projects. Updated 6 December 2026: the owner authorized Step 1 passenger account signup. Better Auth 1.7.29 and MongoDB 7.10.0 are now implemented in the web application for signup; the journey flow remains fictional and non-transactional. Updated 11 December 2026: a temporary non-MVP dashboard and role-assignment demo use the same Better Auth/MongoDB stack. Exact versions for the separate API, package manager, email provider, broader Better Auth session topology, Vercel project configuration, and CI service remain undecided. The full MVP is not authorized.
 
 ## Decision criteria
 
-1. Fit the approved guest-only, static-data final-review MVP without inventing account, booking, or payment services.
+1. Fit the approved non-transactional journey flow while adding the owner-authorized Step 1 passenger account signup, without inventing booking or payment services.
 2. Support Bangla/English, accessible semantic UI, mobile-first layouts, and the agreed Lighthouse target.
 3. Keep passenger details in browser memory and avoid unnecessary persistence.
 4. Preserve explicit boundaries for future multi-train journeys and a possible real-data adapter.
@@ -14,7 +14,7 @@ The project owner approved this baseline: Next.js + TypeScript + shadcn/ui front
 
 ## Approved base and recommended stack
 
-The approved frontend/API technology and deployment directions are Next.js + TypeScript + shadcn/ui frontend, a separate TypeScript API, and two Vercel projects. MongoDB Atlas, Better Auth, transactional email, and SSLCOMMERZ Hosted Checkout are future technology directions only. Exact API framework/runtime and configuration remain undecided; this approval does not authorize implementation.
+The approved frontend/API technology and deployment directions are Next.js + TypeScript + shadcn/ui frontend, a separate TypeScript API, and two Vercel projects. MongoDB and Better Auth are now used for Steps 1–3 authentication, including persistent sessions and server-side `passenger`/`operator`/`admin` role checks. A temporary dashboard/role-assignment demo reuses the same MongoDB database; transactional email and SSLCOMMERZ Hosted Checkout remain future technology directions only. The journey flow stays non-transactional. Exact API framework/runtime and configuration remain undecided; this approval does not authorize the remaining MVP.
 
 | Layer | Recommendation | MVP use |
 |---|---|---|
@@ -24,9 +24,9 @@ The approved frontend/API technology and deployment directions are Next.js + Typ
 | UI components | shadcn/ui | Selected frontend component approach; component primitives, styling setup, exact components, and accessibility verification remain implementation decisions. |
 | Localization | Typed English/Bangla message catalogs; explicit locale state and switcher | English default; translation completeness tests. Add a dedicated library only if route-based localization or content volume warrants it. |
 | Sample data | Version-controlled, schema-checked static fixture data bundled read-only with the API project | Fictional schedules/fares/availability for three corridors; no live source/API. Frontend station-choice catalog must share opaque fixture IDs; canonical source/synchronization remain undecided. |
-| Database | None for MVP | No durable booking, passenger profile, or payment data. |
-| Future database | MongoDB Atlas | Selected future persistence platform; the MVP remains database-free with no Atlas connection or infrastructure. |
-| Authentication | Better Auth | Selected future authentication library; the MVP remains guest-only with no accounts, sessions, role claims, or admin UI. Better Auth is not itself an identity provider. Session deployment/storage design is unresolved. |
+| Database | MongoDB for Steps 1–3 auth only | Stores Better Auth user, session, account, and verification records. No journey, booking, passenger profile, or payment persistence. |
+| Future database | MongoDB Atlas | Auth collections may use Atlas in deployed environments. Journey/booking persistence remains future and unapproved. |
+| Authentication | Better Auth | Steps 1–3 implement email/password signup, sign-in, sign-out, MongoDB-backed persistent sessions, server-assigned `passenger` default, server-side `operator`/`admin` role records, and `admin` route checks. A temporary dashboard demo reads/writes the same `user` collection for role assignment; the role page is session-required but not administrator-only. No email verification, social login, password reset, Operator functionality, or production management UI. Better Auth is not itself an identity provider; broader session/API topology is unresolved. |
 | Payment | SSLCOMMERZ Hosted Checkout | Selected preferred future gateway and checkout direction. No provider calls, payment step, or simulated success in MVP; verification/webhook design and implementation approval remain prerequisites. |
 | Email | Transactional email | Provider-neutral future capability; no email provider or MVP email integration is selected. |
 | File storage | None | No uploads, ticket files, or other user documents. |
@@ -80,11 +80,12 @@ Use immutable internal IDs for station, directional service, dated service run, 
 
 ### Authentication and authorization
 
-- **MVP:** no account, login, session, authentication provider, role claims, role-management, or admin UI. The route search is public and read-only.
-- **Approved future product roles:** Passenger (journey search and travel-option review), Operator (manage own scoped train schedules/fares/availability), and Admin (manage users, operators, and allowlisted system configuration). Operator/Admin interfaces and all role-based access are future scope only; see accepted ADR-0013.
-- **Future authentication library:** Better Auth is selected as the application authentication library. It is not an identity provider; sign-in methods, any external identity provider, and whether Passenger accounts are required remain undecided.
-- **Future session invariant:** preserve the approved BFF, opaque `Secure`/`HttpOnly` session-cookie, server-side session/token-management, refresh rotation/revocation, conditional JWT, and server-side RBAC design in ADR-0014. Where Better Auth runs, how the frontend interacts with it across two Vercel projects, where sessions are stored, and cookie/CORS/CSRF settings require a separate decision. Do not use cookie-cache JWT/session data by default because it can change opacity and revocation behavior.
-- **Future authorization:** deny by default, enforce Operator scope server-side, separate Admin user/configuration privileges from operational data, audit privileged changes, and prevent self-escalation. Do not build an unused role framework now.
+- **Steps 1–3 (implemented):** account signup, email/password sign-in, sign-out, persistent sessions, guest-only auth pages, protected `/account`, and admin-only `/admin` with Better Auth email/password and MongoDB. New accounts default to `passenger` server-side; clients cannot submit a role. `operator` and `admin` are server-assigned role records; no operator functionality exists yet. Sign-in validates credentials, uses a generic invalid-credential message, and redirects to a sanitized `next` path or `/account`. The route search remains public and read-only. Email verification, password reset, social login, Operator functionality, and production management UI are not implemented.
+- **Temporary dashboard demo (11 December 2026):** `/dashboard` is a public preview shell; `/dashboard/roles` requires any signed-in session and is not administrator-only. The server action validates `passenger`/`operator`/`admin` and writes the Better Auth `user.role`. This is not a production role-management design. See ADR-0021.
+- **Approved product roles:** Passenger (journey search and travel-option review; app role `passenger`), Operator (manage own scoped train schedules/fares/availability; app role `operator`), and Admin (manage users, operators, and allowlisted system configuration; app role `admin`). Operator functionality and production management UI remain future scope; `/admin` proves server-side role enforcement, and the temporary dashboard only demonstrates role assignment. See accepted ADR-0013, ADR-0019, ADR-0020, and ADR-0021.
+- **Authentication library:** Better Auth is selected and used for Steps 1–3 signup, email/password sign-in, sign-out, persistent sessions, and server-side `passenger`/`operator`/`admin` enforcement. It is not an identity provider; sign-in methods beyond email/password, external providers, email verification, recovery, Operator functionality, and email delivery remain undecided.
+- **Future session invariant:** preserve the approved BFF, opaque `Secure`/`HttpOnly` session-cookie, server-side session/token-management, refresh rotation/revocation, conditional JWT, and server-side RBAC design in ADR-0014 for future privileged flows. Steps 1–3 use Better Auth's session cookie in the web application; the final BFF/API topology and cookie/CORS/CSRF settings remain open.
+- **Future authorization:** deny by default, enforce Operator scope server-side, separate Admin user/configuration privileges from operational data, audit privileged changes, and prevent self-escalation. Do not build unused Operator/Admin permission UI now. The temporary dashboard role page is an explicit exception and must be administrator-only, audited, and protected against self-escalation/last-admin removal before shared or production use.
 - Any authentication addition requires explicit privacy, retention, recovery, abuse, and security requirements. RFC 9700 is the security baseline for OAuth integrations.
 
 ### External services and payment
@@ -123,9 +124,9 @@ Use immutable internal IDs for station, directional service, dated service run, 
 ## Open stack decisions
 
 1. Select the backend API framework/runtime, shared repository layout/build strategy, and exact Node.js/Next.js/shadcn setup.
-2. Confirm that MongoDB Atlas, Better Auth, and transactional email remain future-only; the guest-only, database-free MVP is the current approved boundary.
+2. Confirm deployed MongoDB Atlas connection/session settings and the auth data-retention policy. Transactional email remains future-only; the journey flow remains non-transactional.
 3. Configure the two Vercel projects: repo roots, region, domains, preview access, API origin/routing, CORS allowlist, and health checks.
-4. Decide Better Auth deployment location, session persistence, opaque cookie behavior, BFF/API interaction, origin/CSRF protections, identity methods, and whether accounts are ever needed.
+4. Decide the final Better Auth deployment/topology, session persistence, cookie behavior, BFF/API interaction, origin/CSRF protections, additional identity methods, and whether Operator/Admin accounts are needed.
 5. Select the transactional email provider and define sender identity, templates/locales, delivery failure/retry behavior, data handling, and ownership.
 6. Resolve SSLCOMMERZ merchant callback-authentication/signature behavior, server-side verification, idempotency, and reconciliation before any payment integration.
 7. Decide Atlas region/tier, network access from Vercel, app-specific database roles, connection lifecycle, backup/restore, and whether persistence enters a later MVP revision.

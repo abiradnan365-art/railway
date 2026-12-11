@@ -2,13 +2,13 @@
 
 ## Status and scope
 
-Stage 6 UI/UX design proposal for review. The three-role model and access boundaries are approved as of 4 December 2026; page flows and visual design remain proposals. The MVP remains guest-only, static fictional data, single-train journeys, class selection, minimum approved passenger details, final review, and a non-booking completion notice.
+Stage 6 UI/UX design proposal for review. The three-role model and access boundaries are approved as of 4 December 2026. Updated 9 December 2026: Steps 1–3 add account signup, email/password sign-in, persistent sessions, sign-out, protected `/account`, and admin-only `/admin` role enforcement, with application roles `passenger`, `operator`, and `admin`. Updated 11 December 2026: a temporary dashboard preview and session-required role-assignment demo were authorized outside the MVP (ADR-0021). The journey flow remains static fictional data, single-train journeys, class selection, minimum approved passenger details, final review, and a non-booking completion notice. Operator and production management experiences remain future scope.
 
-The Stage 2 MVP explicitly excludes seat-map/seat selection, checkout/payment, ticket confirmation/issuance, cancellations/refunds, and an admin console. The project defines three conceptual system roles, but Operator and Admin experiences are future scope only. The Stage 3/4 future inventory and payment proposals are not passenger-facing MVP workflows. This document does not add those excluded experiences.
+The Stage 2 MVP explicitly excludes seat-map/seat selection, checkout/payment, ticket confirmation/issuance, cancellations/refunds, and a production management console. The project defines three application roles; the app stores and enforces `passenger`, `operator`, and `admin` role records. A temporary dashboard demo can display and assign those roles, but it provides no Operator functionality and is not a production management interface. The Stage 3/4 future inventory and payment proposals are not passenger-facing MVP workflows. This document does not add those excluded experiences.
 
 ## MVP sitemap and navigation
 
-The passenger journey is linear with local navigation; no account or admin navigation is present.
+The passenger journey is linear with local navigation. The global header shows Sign in and Sign up to guests and an account/sign-out state to authenticated users. An Admin link appears only for sessions with the server-side `admin` role. The journey flow itself does not require an account.
 
 ```mermaid
 flowchart TD
@@ -28,6 +28,8 @@ flowchart TD
     Global -.-> Done
 ```
 
+Steps 1–3 account routes are separate from the journey sitemap: `/signup` creates a sample account, `/signin` authenticates an existing account and redirects to a sanitized `next` path or `/account`, `/account` requires a session, and `/admin` requires the server-side `admin` role. `/signin` and `/signup` redirect authenticated users to their account. The temporary dashboard demo adds `/dashboard` as a public preview and `/dashboard/roles` as a session-required, non-admin-only role-assignment page. None of these routes is required to search or review a sample journey.
+
 ### Navigation rules
 
 - The top-level navigation contains only the product wordmark/title, a persistent `DEMO` indicator, and an English/Bangla language switcher.
@@ -35,17 +37,17 @@ flowchart TD
 - Search parameters may be represented in the route only if needed for navigation; prefer memory state and do not expose passenger data. On reload, reset to search and clear passenger values.
 - A “Back” action returns to the preceding step without silently finalizing or submitting anything.
 - The final screen offers “Start a new demo search”; it does not offer a ticket, booking number, payment, account, cancellation, or refund action.
-- Operator and Admin are defined future roles, but have no MVP route or runtime access. Static fixture curation remains an offline engineering/review responsibility, not an MVP application experience.
+- Operator is a server-assigned role record with no MVP route or runtime access. The `admin` role has a server-protected demonstration route; the temporary dashboard role page is not administrator-only yet and grants no Operator capability. Static fixture curation remains an offline engineering/review responsibility, not an MVP application experience.
 
 ## Approved system roles and experience boundaries
 
 | Role | Approved MVP experience | Approved future responsibilities | Approved access boundary |
 |---|---|---|---|
-| **Passenger** | Guest flow: search sample journeys, compare travel options, choose one train and available sample class, enter only approved demo details, and review. No account is created. | Search and review travel options; any future authenticated features require separate requirements. | Read-only access to fictional samples in MVP. No real booking, seat assignment, payment, ticket, or Operator/Admin controls. |
-| **Operator** | No sign-in, route, or management capability. Static sample-fixture curation remains an offline project responsibility. | Manage train schedules, fares, and availability within an explicitly assigned operator scope, under a future source/provenance and review workflow. | No other operator's records, user/operator administration, global configuration, passenger personal/payment details, or bookings by default. |
-| **Admin** | No sign-in, dashboard, route, or runtime capability. | Manage users, operator accounts/assignments, and allowlisted system configuration. | No implicit access to passenger PII, payment credentials, bookings/inventory, or editing operator schedules/fares. Privileged changes need future server-side authorization and audit requirements. |
+| **Passenger (application role `passenger`)** | Guest journey: search sample journeys, compare travel options, choose one train and available sample class, enter only approved demo details, and review. Optional account signup, sign-in, session, sign-out, and `/account`. | Search and review travel options; any future authenticated journey features require separate requirements. | Read-only access to fictional samples in MVP. No real booking, seat assignment, payment, ticket, or Operator/Admin controls. |
+| **Operator (application role `operator`)** | A passenger account may carry the `operator` role, but no operator route, operator dashboard, or operator management capability exists. The temporary role page can display the role but grants no operator capability. Static sample-fixture curation remains an offline project responsibility. | Manage train schedules, fares, and availability within an explicitly assigned operator scope, under a future source/provenance and review workflow. | No other operator's records, user/operator administration, global configuration, passenger personal/payment details, or bookings by default. |
+| **Admin (application role `admin`)** | A minimal `/admin` demonstration route is accessible only when the role is assigned server-side. `/dashboard` is a public preview; `/dashboard/roles` is temporarily available to any signed-in session, not administrators only. | Manage users, operator accounts/assignments, and allowlisted system configuration. | No implicit access to passenger PII, payment credentials, bookings/inventory, or editing operator schedules/fares. Production privileged changes need server-side authorization and audit requirements. |
 
-The role names define approved boundaries only; they do not imply authentication, database persistence, screens, or endpoints exist. The MVP has no role selector or role-based navigation.
+The role names define approved boundaries. Steps 1–3 implement `passenger`/`operator`/`admin` role records and server-side route checks. The temporary dashboard demo adds a role selector, but not Operator functionality or a production management interface.
 
 ## Primary guest journey
 
@@ -78,6 +80,21 @@ sequenceDiagram
     Note over API,Complete: No reservation, payment, ticket or persisted passenger data
 ```
 
+## Temporary dashboard and role-assignment flow (11 December 2026)
+
+This is a non-MVP demonstration flow. It is not required for the passenger journey.
+
+1. A visitor opens `/dashboard`. The shell, role totals, preview-access status, and disabled planned modules are visible without an account.
+2. A visitor opens `/dashboard/roles` without a session. The page shows a sign-in prompt and no account data. Signing in returns to the role page through the sanitized `next` path.
+3. Any signed-in demo account sees the temporary-access warning, role totals, and the Better Auth demo-account list. The page is not administrator-only during the preview.
+4. The user selects Passenger, Operator, or Administrator for an account and saves. The server action re-checks the session and validates the submitted role; invalid or tampered values are rejected.
+5. A successful save writes the role to MongoDB, refreshes `/dashboard`, `/dashboard/roles`, and `/account`, and announces the result. A failed save leaves the prior role unchanged and shows a safe error.
+6. Legacy `user` values display as Passenger with a “Legacy role” label.
+7. `/admin` still requires the server-side `admin` role. Assigning `admin` in the dashboard makes the protected route available; assigning Passenger or Operator denies it.
+8. Planned modules remain disabled. The other dashboard pages are not implemented.
+
+Before shared or production use, the role page must become administrator-only, role changes must be audited and protected against self-escalation and last-administrator removal, and the temporary warning must be removed.
+
 ## Decision and exception branches
 
 | Condition | User experience |
@@ -103,7 +120,7 @@ These are not to be added to MVP navigation or visual states:
 - **Seat selection:** only class-level choice is approved. Whole-run future seat assignment is an architecture proposal, not an MVP feature.
 - **Checkout/payment:** not present. There is no payment entry, payment pending/success/failure, or simulated payment result.
 - **Ticket confirmation:** not present. The completion state is an informational demo review, not a confirmed booking.
-- **Operator management:** no sign-in, schedule/fare/availability editor, publication workflow, or runtime access in the MVP.
-- **Admin management:** no sign-in, user/operator/configuration management, admin dashboard, or role management in the MVP.
+- **Operator management:** no operator route, schedule/fare/availability editor, publication workflow, or runtime access in the MVP. An `operator`-role account can sign in but receives no operator capability. The temporary dashboard role page does not change this.
+- **Admin management:** no production user/operator/configuration management, production role management, or privileged operational controls. `/admin` is a role-enforcement demonstration only. The temporary `/dashboard/roles` page is a non-MVP, session-only demo and must be locked down before production.
 
 Any later addition requires separately approved requirements, policy evidence, API/architecture review, and privacy/security design.

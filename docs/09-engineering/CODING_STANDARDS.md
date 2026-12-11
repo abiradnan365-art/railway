@@ -2,7 +2,7 @@
 
 ## Status
 
-These are proposed implementation standards for the approved Next.js App Router + TypeScript stack. They are documentation only; no source files, dependencies, formatter, or linter have been created or run.
+These are implementation standards for the approved Next.js App Router + TypeScript stack. The web application now has source files, dependencies, lint, typecheck, and build commands; `api/` remains a placeholder.
 
 ## TypeScript and module boundaries
 
@@ -11,7 +11,7 @@ These are proposed implementation standards for the approved Next.js App Router 
 - Keep each module responsible for one feature or technical boundary. Avoid circular imports and cross-feature access to private implementation details.
 - Treat the search fixture as immutable input. UI availability values are demonstration-only and must never be treated as an inventory claim.
 - Keep Server Components as the default. Use Client Components only for the interactive search, locale switch, and review form state; never pass secrets or server-only modules to the client.
-- Do not add database, authentication, role management, payment, ticketing, or real Railway integration code to the MVP.
+- Do not add database, authentication, role management, payment, ticketing, or real Railway integration code to the MVP without separate authorization. Steps 1–3 authentication and the temporary dashboard/role-assignment demo are separately authorized exceptions; the remaining MVP is not.
 
 ## Naming and file conventions
 

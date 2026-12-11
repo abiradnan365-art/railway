@@ -2,15 +2,18 @@
 
 ## Status
 
-Updated after project-owner approval dated 4 December 2026. This is the approved MVP direction with remaining field-level and test-configuration decisions called out below. It is not an application-code implementation authorization.
+Updated after project-owner approval dated 4 December 2026. Updated 6–7 December 2026: the owner authorized Steps 1–3 authentication, a scope change from the original guest-only boundary. Updated 11 December 2026: the owner separately authorized a temporary dashboard shell and role-assignment demo. These authorizations do not authorize the remaining MVP. Remaining field-level and test-configuration decisions are called out below.
 
 ## MVP objective
 
-Let a guest passenger search realistic Bangladesh Railway corridors using fictional sample schedules, fares, and availability; inspect train/class details; enter only the passenger details needed for the demo; and reach a final review. The application ends with the exact non-booking notice approved by the project owner. It does not create a reservation, issue a ticket, process payment, or simulate payment success.
+Let a passenger create a sample account and search realistic Bangladesh Railway corridors using fictional sample schedules, fares, and availability; inspect train/class details; enter only the passenger details needed for the demo; and reach a final review. The application ends with the exact non-booking notice approved by the project owner. It does not create a reservation, issue a ticket, process payment, or simulate payment success.
 
 ## Approved MVP boundary
 
-- Guest-only passenger flow.
+- Passenger journey search remains available; account signup, email/password sign-in, persistent sessions, and sign-out are added in Steps 1–3.
+- Email/password signup with full name, email, password, and confirmation; the server assigns the `passenger` role and never accepts a client-supplied role. The `operator` and `admin` roles are assignable only server-side; `admin` is supported for a protected demonstration route.
+- `/account` requires a session; `/admin` requires the server-side `admin` role; `/signin` and `/signup` are guest-only. Email verification, password reset, social login, and Operator functionality are not part of Steps 1–3.
+- A separate temporary dashboard demo is authorized outside the MVP boundary: `/dashboard` is a public preview shell and `/dashboard/roles` requires any signed-in session, not the `admin` role. Role changes are validated server-side and saved to the Better Auth `user` collection. This is recorded in DEC-MVP-016 and does not add Operator functionality, production management modules, or the remaining MVP.
 - The three route corridors: Dhaka–Chattogram, Dhaka–Sylhet, and Dhaka–Rajshahi.
 - Static, fictional schedules, fares, and per-class seat availability, labeled as demonstration data and never represented as live Bangladesh Railway information.
 - Single-train journeys only in the MVP; preserve a design path for future multi-train journeys and a replaceable real-data source.
@@ -44,12 +47,13 @@ Every feature below has acceptance criteria. A feature is not MVP-ready until it
 | MVP-12 | Mobile Lighthouse Performance | Must | For each agreed route/template, run five cold-cache mobile Lighthouse navigation audits with pinned Lighthouse/Chrome versions, default mobile emulation and simulated throttling. Median Performance score per route/template is ≥90. Save versions, configuration, URLs, and all five scores; pin versions and test host before release. |
 | MVP-13 | Static fictional data and no live integration | Must | All schedule, fare, and availability fixtures are fictional and marked demo in every user-facing result/review. With external network disabled, all core flow steps work and network inspection records zero calls to Railway, Rail Sheba, or payment services. |
 | MVP-14 | Extensibility for later multi-train and real data | Must | Before implementation approval, architecture review shows ordered multi-leg itineraries can be represented and the data-source boundary can be replaced without redesigning the passenger flow. MVP still uses static fixtures and single-train journeys. Record the extension path and trade-offs. |
+| MVP-15 | Account authentication (Steps 1–3) | Must | `/signup` collects full name, email, password, and password confirmation. Name is required and password minimum is 8 characters. The server assigns `passenger` and rejects or ignores any client-supplied role; `operator` and `admin` are server-assigned only. `/signin` authenticates an existing account and redirects to a sanitized same-origin `next` path or `/account` on success. Invalid credentials use a generic message. Both forms provide accessible validation and errors. Sessions persist in MongoDB; the header reflects session state and provides sign-out. `/account` requires a session; `/admin` requires the server-side `admin` role; `/signin` and `/signup` are guest-only. No email verification, password reset, social login, or Operator functionality is present. The separate temporary dashboard/role-assignment demo is outside MVP-15 and is recorded in DEC-MVP-016. |
 
 ## MoSCoW summary
 
 ### Must
 
-- MVP-01 through MVP-14: disclosures, three corridors, search, complete train/class details, passenger details, final review, exact notice, privacy, localization, accessibility, responsive design, performance, static fixtures, and future extensibility.
+- MVP-01 through MVP-15: disclosures, three corridors, search, complete train/class details, passenger details, final review, exact notice, privacy, localization, accessibility, responsive design, performance, static fixtures, future extensibility, and Steps 1–3 account authentication.
 - No real payment, simulated payment success, real reservation, ticket issuance, or claim that a booking is confirmed.
 - No sample schedule, fare, or availability presented as live Bangladesh Railway information.
 
@@ -72,6 +76,7 @@ Every feature below has acceptance criteria. A feature is not MVP-ready until it
 - Cancellation, rescheduling, refund, no-show, or support-case processing.
 - Admin console, operational control panel, or nationwide completeness.
 - International train booking.
+- Email verification, password reset, social login, Operator functionality or operator-specific access, and production management dashboards. The temporary dashboard/role-assignment demo is a separate non-MVP exception (DEC-MVP-016); it does not make management dashboards part of the MVP.
 
 ## Business and technical constraints
 
@@ -98,7 +103,7 @@ Every feature below has acceptance criteria. A feature is not MVP-ready until it
 
 | ID | Decision | Status / rationale |
 |---|---|---|
-| DEC-MVP-001 | Guest-only passenger access for the initial MVP. | Approved 4 December 2026; no registration flow. |
+| DEC-MVP-001 | Guest-only passenger access for the initial MVP. | Approved 4 December 2026; superseded for Step 1 by DEC-MVP-012 (passenger signup). |
 | DEC-MVP-002 | Use Dhaka–Chattogram, Dhaka–Sylhet, and Dhaka–Rajshahi sample corridors. | Approved 4 December 2026; route direction and intermediate stops remain open. |
 | DEC-MVP-003 | Use static fictional schedules, fares, and availability with clear demo labels. | Approved 4 December 2026; avoid false live/official claims. |
 | DEC-MVP-004 | Support single-train journeys in MVP and design for later multi-train journeys. | Approved 4 December 2026; no transfers in current MVP. |
@@ -109,6 +114,11 @@ Every feature below has acceptance criteria. A feature is not MVP-ready until it
 | DEC-MVP-009 | Provide Bangla and English; English is default; include a language switcher. | Approved 4 December 2026; localized train/station labels remain open. |
 | DEC-MVP-010 | Mobile-first responsive support across mobile, tablet, laptop, and desktop; include semantic HTML, keyboard operation, labels, and sufficient contrast. | Approved 4 December 2026; proposed viewport matrix and WCAG 2.2 AA contrast target documented for review. |
 | DEC-MVP-011 | Target Lighthouse Performance ≥90 on mobile under a defined configuration. | Approved 4 December 2026; pinned versions, test pages, and environment remain to be finalized. |
+| DEC-MVP-012 | Add Better Auth + MongoDB passenger signup for Step 1; new accounts default to `passenger` server-side; no sign-in or role-management UI yet. | Approved 6 December 2026; role naming superseded by DEC-MVP-014 and then DEC-MVP-015. |
+| DEC-MVP-013 | Add Better Auth email/password sign-in for Step 2; generic invalid-credential errors; redirect to `/`; no session-aware header, recovery, verification, social login, or role-management UI. | Approved 7 December 2026; superseded for session behavior by DEC-MVP-014. |
+| DEC-MVP-014 | Complete session authentication for Step 3: signup/sign-in/sign-out, persistent MongoDB sessions, guest-only auth pages, protected `/account`, admin-only `/admin`, sanitized `next` redirects, session-aware header, server-assigned `user` default, and server-side `admin` enforcement. | Approved and implemented 7 December 2026; role naming superseded by DEC-MVP-015; no Operator functionality or management UI. |
+| DEC-MVP-015 | Use application roles `passenger` (default), `operator`, and `admin`. New accounts receive `passenger`; `operator` and `admin` are assigned only server-side. Legacy `user` records are treated as `passenger`. | Approved and implemented 9 December 2026; no Operator functionality or operator route. The temporary role-assignment demo is recorded in DEC-MVP-016 and does not change the role model. |
+| DEC-MVP-016 | Add a temporary dashboard shell and role-assignment demo outside the MVP boundary. `/dashboard` is a public preview; `/dashboard/roles` requires any signed-in session, is not administrator-only, validates submitted roles server-side, and writes the Better Auth `user.role` in MongoDB. Other dashboard modules stay inert. | Authorized and implemented 11 December 2026 per ADR-0021; demonstration only. Not authorization for the remaining MVP, production management UI, audit logging, or Operator functionality. |
 
 ## Remaining blockers before the next stage
 
@@ -121,6 +131,7 @@ Every feature below has acceptance criteria. A feature is not MVP-ready until it
 7. Pin Lighthouse and Chrome versions, test URLs/templates, device calibration, and responsive viewport/browser matrix.
 8. Assign an owner to review the static fictional data.
 9. Choose the technology stack, deployment target, and passenger-data storage location/lifecycle.
+10. Before treating the temporary dashboard as shared or production-ready, replace session-only role access with an administrator guard, add audited role changes, prevent self-escalation and removal of the last administrator, and complete CSRF/rate-limit review. The remaining dashboard modules also require separate requirements, wireframes, and authorization.
 
 The revised documents are presented for review. They do not authorize application-code implementation or progression to another stage.
 

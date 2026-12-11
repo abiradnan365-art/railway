@@ -2,9 +2,9 @@
 
 ## Status and scope
 
-Stage 5 API contract updated to reflect the approved technology baseline: the Next.js frontend and TypeScript API are separate Vercel projects. It preserves the approved guest-only demonstration MVP: static fictional data, single-train search, no authentication, no persistence, no reservation, no payment, and no ticket issuance. This documentation does not authorize implementation.
+Stage 5 API contract updated to reflect the approved technology baseline: the Next.js frontend and TypeScript API are separate Vercel projects. Updated 7 December 2026: Steps 1–3 account signup, email/password sign-in, sign-out, persistent sessions, and `passenger`/`operator`/`admin` role records with server-side route enforcement are implemented by Better Auth in the web application at `/api/auth/*`; those endpoints are outside this journey-search API contract. The journey API remains a public, unauthenticated, read-only search over static fictional data, with no journey/booking persistence, reservation, payment, or ticket issuance. This documentation does not authorize the remaining MVP.
 
-The Stage 3/4 future MongoDB booking model is not exposed as an MVP API. SSLCOMMERZ Hosted Checkout is the approved preferred future payment direction, but this does not change the guest-only scope or authorize integration. Booking/hold/payment/refund operations and payment notifications remain outside the MVP API; merchant onboarding, business rules, callback authentication, and verification details are unresolved.
+The Stage 3/4 future MongoDB booking model is not exposed as an MVP API. SSLCOMMERZ Hosted Checkout is the approved preferred future payment direction, but this does not add payment to the journey scope or authorize integration. Booking/hold/payment/refund operations and payment notifications remain outside the MVP API; merchant onboarding, business rules, callback authentication, and verification details are unresolved.
 
 The normative machine-readable contract is [OpenAPI 3.1](openapi.yaml).
 
@@ -156,7 +156,7 @@ Because search is unauthenticated, apply an edge/API token bucket per source IP,
 
 ## Authentication and authorization
 
-No authentication or authorization applies to the MVP API. Search reads public fictional fixtures, and passenger/review state remains in the browser. Do not issue session cookies or add roles for this endpoint. Better Auth is selected for future authentication only; its placement in the two-project topology, server-side session storage, and cookie/CORS/CSRF policy remain unresolved. Future user accounts or administrative fixture editing require separate authorization requirements and API design.
+No authentication or authorization applies to the journey-search API. Search reads public fictional fixtures, and passenger/review state remains in the browser. Do not issue session cookies or add roles for this endpoint. Steps 1–3 account signup, email/password sign-in, sign-out, sessions, and server-side role checks are hosted separately by Better Auth at `/api/auth/*` in the web application; their MongoDB session storage and cookie/CORS/CSRF policy are documented in ADR-0017, ADR-0018, ADR-0019, and ADR-0020 and remain an implementation slice, not a final API topology. Operator authorization and administrative fixture editing require separate approved requirements and API design.
 
 ## Payment webhook verification
 
@@ -205,6 +205,6 @@ If real payment is approved in a later stage, define a provider-specific contrac
 - [Vercel Node.js Functions](https://vercel.com/docs/functions/runtimes/node-js) — TypeScript API runtime options; framework/runtime not selected.
 - [Vercel CORS guidance](https://vercel.com/kb/guide/how-to-enable-cors) — direct cross-origin calls require deliberate response headers; a server-side proxy is an alternative.
 - [Vercel Services](https://vercel.com/docs/services) — reference for Vercel multi-service deployment; this project uses the owner-selected separate-project topology.
-- [Better Auth session management](https://better-auth.com/docs/concepts/session-management) — future session behavior; no auth contract is included here.
+- [Better Auth session management](https://better-auth.com/docs/concepts/session-management) — Steps 1–3 auth session behavior is hosted by Better Auth in the web app; no auth contract is included in this journey API.
 - [SSLCOMMERZ Integration API v4](https://developer.sslcommerz.com/doc/v4/) — session initiation, IPN, transaction validation, and refund operations; confirm current merchant-specific contract details before implementation.
 - [SSLCOMMERZ FAQ](https://sslcommerz.com/faq/) — merchant reporting/refund information; not a project cancellation or refund policy.

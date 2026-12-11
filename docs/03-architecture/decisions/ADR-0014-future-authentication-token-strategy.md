@@ -1,6 +1,6 @@
 # ADR-0014: Future Authentication and Token Strategy
 
-- **Status:** Accepted by project owner for the future authentication architecture (4 December 2026); implementation remains out of scope
+- **Status:** Accepted for future architecture (4 December 2026); Steps 1–3 signup, sign-in, sign-out, persistent sessions, and `passenger`/`operator`/`admin` role records with server-side checks were implemented on 6–7 December 2026. A temporary dashboard/role-assignment demo is recorded in ADR-0021. The broader BFF/API token topology, Operator functionality, and production management/role-management interfaces remain out of scope.
 - **Date:** 4 December 2026
 - **Decision owners:** Project owner
 
@@ -11,6 +11,8 @@ The approved MVP is guest-only and has no authentication, sessions, role enforce
 The project owner approved the future authentication architecture in this ADR on 4 December 2026. This records a future-state design only; separate requirements, provider selection, threat modeling, and explicit implementation authorization are still required.
 
 The project owner has since selected **Better Auth** as the future application authentication library. This does not select an identity provider or determine where Better Auth runs. The frontend and API are separate Vercel projects, so the placement of the auth handler, session lookup path, cookie origin/scope, and frontend/API interaction must be resolved without weakening the approved BFF and opaque-session principles below. Better Auth documents a server-side session identifier as its main session cookie; its optional signed session-data cookie/cache has different opacity and revocation behavior and is not approved by default.
+
+> **Steps 1–3 update (6–9 December 2026):** The project owner authorized passenger account signup, email/password sign-in, and then complete session authentication with sign-out, protected routes, and server-side role enforcement. Better Auth now runs in the Next.js web application with the MongoDB adapter, a server-assigned `passenger` default role, and server-side `operator`/`admin` role support. This is an implementation slice, not a final decision on the BFF/API topology, token strategy, or Operator functionality. See [ADR-0017](ADR-0017-passenger-account-signup-step-1.md), [ADR-0018](ADR-0018-passenger-sign-in-step-2.md), [ADR-0019](ADR-0019-session-auth-and-role-enforcement.md), and [ADR-0020](ADR-0020-passenger-operator-admin-roles.md).
 
 ## Approved future architecture
 
@@ -67,9 +69,9 @@ If independent APIs or measured scale later justify stateless access validation,
 
 ## Consequences
 
-- The MVP remains unauthenticated, guest-only, and without cookies or role enforcement.
-- No Passenger account requirement or role-specific login policy is implied.
-- The future BFF/session, server-side token management, conditional JWT, refresh rotation/revocation, and server-side RBAC architecture is accepted; this does not authorize implementation.
+- The original MVP remains the reference for non-transactional journey behavior; Steps 1–2 now add passenger signup/sign-in with Better Auth session cookies.
+- No Operator/Admin login policy or privileged role enforcement is implemented in Steps 1–2.
+- The future BFF/session, server-side token management, conditional JWT, refresh rotation/revocation, and server-side RBAC architecture remains accepted for later work.
 - Better Auth is the selected future application authentication library, not an identity provider. Its handler location, session adapter/storage, optional cookie cache, and interaction with the separate TypeScript API require a separate design approval. Keep the primary browser cookie opaque and server-revocable; do not adopt a secondary session-data/JWT cookie by default.
 - For the two-project topology, decide between an API-origin auth cookie with direct credentialed browser requests and a BFF-facing opaque cookie with server-to-server API calls. The domain, CORS, SameSite/CSRF controls, and preview behavior materially affect this choice.
 - A future authentication stage must choose identity provider, client type, BFF/session architecture, token audiences/scopes, key rotation, access-token lifetime, refresh-token idle/absolute lifetime, revocation window, MFA/recovery, CSRF behavior, and session storage/retention.
@@ -85,8 +87,12 @@ If independent APIs or measured scale later justify stateless access validation,
 - [OWASP Session Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)
 - [OWASP Authorization Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html)
 - [Better Auth session management](https://better-auth.com/docs/concepts/session-management) — session storage, cookie cache, expiry, and revocation behaviors.
-- [Better Auth MongoDB adapter](https://better-auth.com/docs/adapters/mongo) — future database adapter behavior; MongoDB Atlas remains disconnected from MVP.
+- [Better Auth MongoDB adapter](https://better-auth.com/docs/adapters/mongo) — MongoDB adapter behavior used for Steps 1–3 auth records; journey/booking persistence remains out of scope.
 - [Better Auth Next.js integration](https://better-auth.com/docs/integrations/next) — Next.js handler integration options; does not decide which project hosts auth.
-- [ADR-0004: No Authentication for Guest-Only MVP](ADR-0004-guest-authentication.md)
+- [ADR-0004: No Authentication for Guest-Only MVP](ADR-0004-guest-authentication.md) (superseded for Steps 1–3 by ADR-0017/ADR-0018/ADR-0019/ADR-0020)
 - [ADR-0013: System Roles and Access Boundaries](ADR-0013-system-roles-and-access-boundaries.md)
+- [ADR-0017: Passenger Account Signup - Step 1](ADR-0017-passenger-account-signup-step-1.md)
+- [ADR-0018: Passenger Sign-In - Step 2](ADR-0018-passenger-sign-in-step-2.md)
+- [ADR-0019: Complete Session Authentication and Role Enforcement](ADR-0019-session-auth-and-role-enforcement.md)
+- [ADR-0020: Passenger, Operator, and Admin Application Roles](ADR-0020-passenger-operator-admin-roles.md)
 

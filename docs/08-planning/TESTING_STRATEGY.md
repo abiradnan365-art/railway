@@ -4,7 +4,31 @@
 
 Stage 8 test strategy updated for the approved two-Vercel-project baseline: Next.js + TypeScript + shadcn/ui frontend and a separate TypeScript API. It does not authorize implementation, dependencies, infrastructure, authentication, payment, database creation, or external integrations.
 
-The MVP is a guest-only, database-free demonstration over static fictional fixtures. It has one public, read-only journey-search API deployed separately from the frontend and ends at a final review. MongoDB Atlas, Better Auth, transactional email, and SSLCOMMERZ Hosted Checkout are future technology directions only; auth, persistence, email, payment, concurrency, and webhook scenarios remain future-only. No Redis or background-job infrastructure is in the MVP.
+The journey flow is a non-transactional demonstration over static fictional fixtures. It has one public, read-only journey-search API deployed separately from the frontend and ends at a final review. Steps 1–3 account signup, email/password sign-in, sign-out, persistent sessions, guest-only auth pages, protected `/account`, and server-side `passenger`/`operator`/`admin` role records with `admin` route enforcement are implemented with Better Auth and MongoDB in the web application. A temporary non-MVP dashboard preview and session-required, non-admin-only role-assignment page are also implemented (ADR-0021). Email verification, password reset, social login, Operator functionality, production management UI, journey/booking persistence, transactional email, payment, concurrency, and webhook scenarios remain future-only. No Redis or background-job infrastructure is in the MVP.
+
+### Steps 1–3 auth verification
+
+- Exercise required name, valid email, minimum 8-character password, and matching confirmation in the browser.
+- Confirm the client payload contains no role and that server-side configuration assigns `passenger` through Better Auth's non-input role field. Attempt to submit `role: "admin"` or `role: "operator"` and confirm the request is rejected or the stored role remains `passenger`.
+- Confirm successful signup establishes a persistent session and redirects to `/account`; confirm accessible field and server errors.
+- Exercise sign-in with empty fields, malformed email, empty password, valid credentials, and invalid credentials. Confirm field association, focus behavior, generic invalid-credential copy, loading/disabled state, and redirect to the sanitized `next` path or `/account` on success.
+- Confirm the header switches between guest actions and the signed-in account/sign-out state, and that sign-out clears the session.
+- Confirm `/signin` and `/signup` redirect authenticated users away.
+- Confirm `/account` redirects unauthenticated users to `/signin`, and `/admin` denies authenticated non-admin users, including an `operator`, without rendering admin content.
+- Confirm `user`, `session`, `account`, and `verification` collections exist and the session survives a web-server restart while MongoDB remains available.
+- Confirm `.env.local` is ignored and `.env.example` contains Atlas placeholders only.
+- Run `npm run lint`, `npm run typecheck`, and `npm run build` in `web`. Runtime auth requires a reachable MongoDB deployment; record when it is unavailable.
+
+### Temporary dashboard and role-assignment verification (11 December 2026)
+
+- Confirm `/dashboard` renders as a public preview with role totals, temporary-access status, and disabled planned modules.
+- Confirm `/dashboard/roles` shows a sign-in prompt without a session and renders role data for any signed-in account, regardless of role.
+- Confirm Passenger, Operator, and Administrator assignments save, update the role totals, and persist in the Better Auth `user` collection.
+- Submit a tampered/unknown role value and confirm the server rejects it without changing the account.
+- Confirm legacy `user` values display as Passenger with a “Legacy role” indicator.
+- Confirm `/admin` remains admin-only: an admin session gets `200`; a passenger or operator session is redirected to `/account?error=forbidden`.
+- Record that the role page is not administrator-only, has no audit log, and must be tightened before shared or production use. Do not use real accounts or production data for this demo verification.
+- Run `npm run lint`, `npm run typecheck`, and `npm run build` after the dashboard changes.
 
 ## Test principles
 
@@ -32,7 +56,7 @@ The MVP is a guest-only, database-free demonstration over static fictional fixtu
 | Security/privacy | Verify current public search and browser-only data boundaries; later expand per capability. | Server-side validation, XSS-safe rendering, size/rate bounds, trusted proxy handling, safe errors, no passenger-data leakage, no unexpected integrations. | Trace selected applicable controls to OWASP ASVS 5.0.0; record evidence and accepted exceptions. |
 | Performance/load | Verify the approved Lighthouse target and characterize public endpoint limits. | Repeated cold mobile Lighthouse runs; search load/overload tests with fixed fixture size; observe errors, latency, CPU/memory, and rate limiting. | Lighthouse configuration is pinned; load profile and capacity thresholds are agreed before judging results. |
 | Database/concurrency (future only) | Prove Atlas persistence invariants before any booking service exists. | Atlas connectivity/security, schema/indexes, duplicate claims, overlapping intervals, idempotency, transaction rollback, expiry races, and cleanup behavior. | Requires separately approved inventory semantics, Atlas region/network/cluster topology, and booking state model. No MVP database is created. |
-| Authentication/session (future only) | Verify Better Auth against the approved opaque-cookie/BFF and server-side RBAC design. | Session issuance, secure cookie scope, expiry/revocation, CORS/CSRF, identity integration, and stale-role behavior across separate projects. | Requires approved Better Auth placement/session storage, domain model, identity provider/method, and authorization requirements. |
+| Authentication/session (production hardening) | Verify the production Better Auth/BFF opaque-cookie and server-side RBAC design. | Session issuance, secure cookie scope, expiry/revocation, CORS/CSRF, identity integration, and stale-role behavior across separate projects. | Requires approved production Better Auth placement/session storage, domain model, identity provider/method, and authorization requirements. Steps 1–3 cover the web-app implementation slice only. |
 | Transactional email (future only) | Verify provider-specific verification/reset or booking messages. | Template/localization, safe fixed links, token expiry/replay, delivery failure, retry/idempotency, bounce handling, and log redaction. | Requires an approved provider and delivery/retry model. No email credentials or email sending are used in MVP. |
 | Payment/webhooks (future only) | Prove payment initiation, provider validation, callback idempotency, refunds, and state consistency before real payments exist. | SSLCOMMERZ sandbox session creation; decline/failure/cancellation; ambiguous timeouts; IPN validation via the server-side provider API; duplicate/out-of-order notifications; merchant/reference/amount/currency mismatch; late success; refund processing and reconciliation. Test IPN signatures only if the current merchant contract documents one. | Requires an approved merchant contract, callback-authentication details, booking/payment/refund state machine, and separate API/security approval. Never mock a successful MVP payment. |
 

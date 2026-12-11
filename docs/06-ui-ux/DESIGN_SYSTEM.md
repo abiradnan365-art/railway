@@ -96,7 +96,21 @@ Do not communicate availability, error, or selection by color alone; always prov
 | `DemoCompletionNotice` | Exact no-booking/no-payment wording and a new-search action; never resembles ticket confirmation. |
 | `AppFooter` | Repeats brief demo-only status and links only to project/privacy information if approved. |
 
-Do not define MVP components for seat maps, seat numbers, payment cards, checkout, ticket PDFs/QR codes, account/Operator/Admin pages, role management, or booking cancellation. Future Operator/Admin interfaces require separate role-specific design and must not expose cross-operator or passenger/payment information by default.
+Do not define MVP components for seat maps, seat numbers, payment cards, checkout, ticket PDFs/QR codes, Operator/Admin management pages, role management beyond the temporary dashboard demo, or booking cancellation. The Steps 1–3 account screens reuse the existing form and panel patterns; the minimal `/admin` page is only a role-enforcement demonstration. Future Operator/Admin interfaces require separate role-specific design and must not expose cross-operator or passenger/payment information by default.
+
+### Temporary dashboard and role-assignment demo (11 December 2026)
+
+The temporary dashboard is a non-MVP demonstration and reuses the existing visual language rather than defining a production admin system:
+
+- A midnight control-room sidebar with cloud canvas, white cards, lime active states, and amber temporary-access warnings.
+- Responsive desktop sidebar and mobile top bar/navigation; every primary action remains keyboard reachable with visible focus.
+- Role badges use text plus color: Passenger, Operator, and Administrator. Legacy `user` records display as Passenger with a separate “Legacy role” label.
+- The role page uses a native select with a visible label/description and a save button; pending, success, and error states are announced without moving focus unexpectedly.
+- The temporary-access notice must remain visible while the page is session-required but not administrator-only.
+- Planned modules appear as disabled navigation entries with a “Planned” label and must not imply working pages.
+- Opening `/dashboard/roles` without a session shows a sign-in prompt instead of role data. A database failure shows a safe unavailable state.
+
+This demo does not define or authorize the visual design of Operator, schedule, fare, availability, settings, or production user-management screens. Those require separate wireframes, accessibility review, and authorization.
 
 ## State and feedback patterns
 

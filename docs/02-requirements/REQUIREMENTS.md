@@ -2,14 +2,14 @@
 
 ## Status
 
-Stage 2 requirements revised from the project owner's decisions dated 4 December 2026. The MVP direction below is approved; unresolved field-level and test-configuration details remain open. This approval does **not** authorize implementation or progression to another development stage.
+Stage 2 requirements revised from the project owner's decisions dated 4 December 2026. Updated 6 December 2026: the owner authorized Step 1 passenger account signup. Updated 7 December 2026: the owner authorized Step 2 email/password sign-in and Step 3 complete session authentication, sign-out, protected routes, and role enforcement. Updated 9 December 2026: application roles are `passenger` (default), `operator`, and `admin`. Those authorizations are limited to authentication and do not authorize the remaining MVP. The MVP direction below is approved; unresolved field-level and test-configuration details remain open.
 
 ## Scope basis and assumptions
 
 ### Approved MVP decisions
 
-- Guest-only passenger flow.
-- Static, clearly labeled demonstration data for Dhaka–Chattogram, Dhaka–Sylhet, and Dhaka–Rajshahi.
+- Guest journey search remains available; passenger account signup is added in Step 1.
+- Static, clearly labeled demonstration data for Dhaka-Chattogram, Dhaka-Sylhet, and Dhaka-Rajshahi.
 - Single-train journeys only in the MVP; keep the architecture extensible to multi-train journeys and future real railway-data integration.
 - Display train name/number, departure/arrival stations and times, duration, available classes, and a sample fare and availability value per class.
 - Collect passenger details necessary for the demonstration flow; the exact field set is not yet approved.
@@ -32,11 +32,14 @@ The prototype remains independent and must not present any sample information as
 
 | Role | Status | Permissions in approved MVP | Not permitted / not in scope |
 |---|---|---|---|
-| Passenger (guest) | Approved | Search the three sample corridors, select a travel date and class, enter only the approved passenger-detail fields, and review the journey. | Real reservation, payment, ticket issuance, confirmed-booking claim, cancellation, or refund. |
+| Passenger (application role `passenger`) | Approved; default role for account signup, sign-in, and session in Steps 1–3 | Create a passenger account with name, email, and password; sign in and out; access `/account`; search the three sample corridors, select a travel date and class, enter only the approved passenger-detail fields, and review the journey. | Roles are not self-assigned at signup or sign-in. The temporary dashboard demo can change roles after a server-validated session and form submission; this is not production authorization. No real reservation, payment, ticket issuance, confirmed-booking claim, cancellation, or refund. |
+| Operator (application role `operator`) | Server-side role record supported; no operator functionality or MVP access | Manage only assigned operator schedules/fares/availability under a future approved workflow. | No operator dashboard, operator route, or operator access in the current demonstration. The temporary role page can display the role but grants no operator capability. |
 | Sample-data curator | Internal responsibility; named owner TBD; not an app role | Prepare/review static fictional schedule, fare, and availability fixtures and their demo labels. | No live-data claims or user-facing admin permissions in the MVP. |
-| System administrator/support agent | Not in MVP | None. | No admin console, support workflow, user management, or operational booking override. |
+| System administrator/support agent (application role `admin`) | Server-side role enforcement in Step 3; temporary dashboard demo is not administrator-only | Access the protected `/admin` demonstration route when the role is assigned server-side. | No production admin console, production role management, user management, support workflow, or operational booking override. `/dashboard/roles` is temporarily session-required only; it must be administrator-only before production. |
 
 Permissions for passenger details, including exact fields and retention, remain subject to the open decisions below.
+
+**Temporary dashboard exception (11 December 2026):** `/dashboard` is a public preview shell. `/dashboard/roles` requires any signed-in session, not the `admin` role, and lets a signed-in demo account assign `passenger`, `operator`, or `admin`. The server action validates the submitted role against the three application roles and updates the Better Auth `user` collection. The dashboard has no audit log, self-escalation prevention, approval workflow, or Operator functionality, and the planned modules are inert. This exception is governed by ADR-0021 and DEC-MVP-016; it does not expand the MVP or authorize production management UI.
 
 ## Functional requirements
 
@@ -59,6 +62,12 @@ Permissions for passenger details, including exact fields and retention, remain 
 | R-F-015 | The journey/domain representation shall permit future multi-train itineraries and a replaceable source for future real railway data without requiring the passenger-facing MVP flow to be redesigned. | Must | Approved extensibility constraint; architecture to be reviewed before implementation. |
 | R-F-016 | The MVP shall not offer cancellation, rescheduling, refund, or after-sales support actions. | Must | Deferred; official policy was not verified. |
 | R-F-017 | When no static fixture matches a search, the UI shall show a no-results state and allow the passenger to revise the route/date search. | Must | Empty-result behavior; no live-availability implication. |
+| R-F-018 | A passenger shall be able to create an account with full name, email address, password, and password confirmation. | Must | Step 1, owner-approved 6 December 2026. Name is required; password minimum is 8 characters; confirmation is client-side validation. |
+| R-F-019 | The server shall assign every new account the `passenger` role and shall not accept a client-supplied role during signup. | Must | Enforced by the Better Auth admin plugin with `defaultRole: "passenger"` and a non-input role field. No client may self-assign `operator` or `admin`; those roles require a server-side change. |
+| R-F-020 | A successful signup shall create the account, establish a persistent session, and redirect to `/account`; validation and server errors shall be announced accessibly. | Must | Step 1 behavior updated by Step 3. Email verification is not required in this step. |
+| R-F-021 | The site header shall expose Sign in and Sign up for guests and a session-aware account and Sign out action for authenticated users. `/signin` shall authenticate an existing account and redirect to a sanitized same-origin `next` path or `/account` on success. | Must | Step 2 behavior updated by Step 3, owner-approved 7 December 2026. Client validation and accessible errors are required; invalid credentials shall use a generic message to limit account enumeration. Email verification, password reset, and social login are not included. |
+| R-F-022 | Authentication secrets and database credentials shall not be committed; `.env.local` shall be ignored and `.env.example` shall contain placeholders only. | Must | Step 1 security and repository hygiene. Real MongoDB/Better Auth values are supplied locally or by the deployment environment. |
+| R-F-023 | Protected routes shall require a valid server-side session. `/admin` shall additionally require the server-side `admin` role; an authenticated non-admin, including an `operator`, shall be redirected without receiving admin content. `/signin` and `/signup` shall redirect authenticated users to `/account`. Sign-out shall invalidate the session. | Must | Step 3, owner-approved 7 December 2026; role set updated 9 December 2026. Route decisions use the Better Auth session and MongoDB role, never a client-supplied role. |
 
 ## Non-functional requirements
 
@@ -119,7 +128,7 @@ The owner-approved goals below use measurable proposed test conditions. Tool ver
 
 ## Stage 2 approval gate
 
-The owner-approved MVP direction is recorded; MI-001 through MI-012 remain visible blockers or test-plan decisions. Present these revised documents for review before proceeding to another stage. Approval here does not authorize application-code implementation; implementation requires separate explicit approval.
+The owner-approved MVP direction is recorded; MI-001 through MI-012 remain visible blockers or test-plan decisions. Step 1 authentication was separately authorized on 6 December 2026; Step 2 email/password sign-in and Step 3 session auth and role enforcement were authorized on 7 December 2026. Present these revised documents for review before proceeding to another stage. The Steps 1–3 authorization does not authorize the remaining MVP.
 
 ## Stage 1 references
 
