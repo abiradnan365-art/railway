@@ -4,11 +4,14 @@ info:
   version: 1.0.0
   summary: Fictional journey search and owner-scoped Operator train demo endpoints.
   description: >-
-    Journey search is a public, read-only MVP endpoint over fictional fixtures.
-    It does not create reservations, bookings, tickets, or payments and does
-    not call Bangladesh Railway or payment providers. A separately authorized
-    non-MVP exception allows authenticated Operators to create fictional train
-    demo records and list only their own records through the Next.js BFF.
+    Journey search is a public, read-only demonstration endpoint. The catalog
+    combines static fictional fixtures with a minimal projection of matching
+    fictional Operator train records from MongoDB. The catalog also returns
+    distinct origin and destination station names for autocomplete. It does
+    not create reservations, bookings, tickets, or payments and does not call
+    Bangladesh Railway or payment providers. A separately authorized non-MVP exception
+    allows authenticated Operators to create fictional train demo records and
+    list only their own records through the Next.js BFF.
     The frontend and this API deploy as separate Vercel projects. The API's
     production origin and deployment adapter remain unresolved. Train browser
     requests use a same-origin BFF; the BFF verifies Better Auth session and
@@ -18,8 +21,8 @@ info:
     direction; no payment or notification endpoint is part of this contract.
     Better Auth and MongoDB are implemented for Steps 1-3 authentication in
     the web application. MongoDB persistence for train demo records is limited
-    to the owner-authorized Operator exception; journey search remains
-    database-free.
+    to the owner-authorized Operator exception; the public catalog reads only
+    the approved public summary fields from matching demo records.
     Request dates and schedule times use Asia/Dhaka. Sample fares use BDT (৳).
     Display names are supplied in English and Bangla.
 servers:
@@ -27,25 +30,44 @@ servers:
     description: Logical API base path; deployment origin and routing are unresolved
 tags:
   - name: Journeys
-    description: Read-only search over static fictional journey fixtures.
+    description: Read-only search over fictional fixtures, station suggestions, and public demo train summaries.
   - name: Trains
     description: Owner-scoped fictional train demo records; internal BFF calls only.
 paths:
   /journeys/catalog:
     get:
-      operationId: getDemoTrainCatalog
+      operationId: getDemoJourneyCatalog
       tags:
         - Journeys
-      summary: List all fictional train fixtures
+      summary: Search fictional demo trains by route
       description: >-
-        Returns the complete static fictional train catalog, without applying
-        route/date filters. Used by the search page to show the initial total
-        fixture count. This catalog is separate from Operator-created MongoDB
-        train records and contains no schedules, fares, or availability.
+        Returns distinct station names from static fixtures and fictional
+        Operator records. When both route parameters are supplied, it also
+        returns matching static fixtures and MongoDB records. Matching is exact
+        apart from letter case. With no parameters, trains is empty and the
+        response supplies station suggestions only. The selected journey date
+        is not applied. MongoDB train results expose only id, name, number,
+        origin, and destination; creator identity and stored operational
+        fields are excluded.
       security: []
+      parameters:
+        - name: origin
+          in: query
+          required: false
+          description: Origin station name; matched case-insensitively. Supply with destination or omit both filters.
+          schema:
+            type: string
+            minLength: 1
+        - name: destination
+          in: query
+          required: false
+          description: Destination station name; matched case-insensitively. Supply with origin or omit both filters.
+          schema:
+            type: string
+            minLength: 1
       responses:
         "200":
-          description: The complete fictional train fixture catalog.
+          description: Catalog response; without route filters, returns station suggestions and zero train matches.
           headers:
             Cache-Control:
               schema:
@@ -61,6 +83,7 @@ paths:
                   - dataMode
                   - totalCount
                   - trains
+                  - stations
                 properties:
                   dataMode:
                     type: string
@@ -93,29 +116,40 @@ paths:
                           type: string
                         destination:
                           type: string
+                  stations:
+                    type: array
+                    uniqueItems: true
+                    description: Case-insensitively unique origin and destination names.
+                    items:
+                      type: string
+                      minLength: 1
               example:
                 dataMode: DEMONSTRATION
-                totalCount: 3
+                totalCount: 1
                 trains:
                   - id: demo-train-chattogram-01
                     name: Fictional Coastal Demonstrator
                     number: DEMO-CTG-01
                     origin: Dhaka
                     destination: Chattogram
-                  - id: demo-train-sylhet-01
-                    name: Fictional Valley Demonstrator
-                    number: DEMO-SYL-01
-                    origin: Dhaka
-                    destination: Sylhet
-                  - id: demo-train-rajshahi-01
-                    name: Fictional Northern Demonstrator
-                    number: DEMO-RAJ-01
-                    origin: Dhaka
-                    destination: Rajshahi
+                stations:
+                  - Chattogram
+                  - Dhaka
+                  - Rajshahi
+                  - Sylhet
+        "400":
+          description: Invalid, partial, duplicated, or unsupported catalog filter.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: about:blank
+                title: Provide both origin and destination, or neither
+                status: 400
+                code: INVALID_ROUTE_FILTER
         "500":
           $ref: "#/components/responses/InternalError"
-        "503":
-          $ref: "#/components/responses/Unavailable"
   /journeys/search:
     post:
       operationId: searchDemoJourneys

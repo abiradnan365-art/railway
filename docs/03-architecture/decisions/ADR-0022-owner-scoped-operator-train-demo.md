@@ -17,6 +17,11 @@ The existing application has Better Auth sessions and server-side
 `passenger`/`operator`/`admin` roles in the web project. The train API is a
 separate deployable and cannot trust browser-provided role or owner values.
 
+On 12 December 2026, the owner separately authorized including matching fictional
+Operator records in public journey-catalog results. The existing public search
+screen only needs a small train summary; this does not authorize public access to
+the Operator list endpoint or the remaining fields in each stored train record.
+
 ## Decision
 
 - Implement only fictional train-record create and owner-filtered list operations.
@@ -34,6 +39,23 @@ separate deployable and cannot trust browser-provided role or owner values.
   payment, or journey-search data as part of this exception.
 - Keep operator edit/delete, individual-record reads, pagination, production
   role administration, and operational railway rules out of scope.
+
+## Owner-authorized catalog amendment (12 December 2026)
+
+- The public `GET /api/v1/journeys/catalog` may combine static fixtures with
+  fictional records from the MongoDB `trains` collection when origin and
+  destination match case-insensitively.
+- The same endpoint returns distinct origin/destination names from both sources.
+  When route filters are omitted, it returns station suggestions only; clients
+  use them as autocomplete values but may submit free-form station names.
+- Public responses are allowlisted to `id`, `name`, `number`, `origin`, and
+  `destination`. Do not expose `createdBy`, timestamps, status, schedules,
+  operating days, intermediate stops, classes, sample fares, or availability.
+- Use case-insensitive MongoDB indexes for route matching and station discovery.
+- Keep the endpoint read-only, unauthenticated, and `Cache-Control: no-store`.
+  The existing authenticated, owner-filtered Operator list remains separate.
+- This supports public display of fictional demo records only; it does not
+  authorize live train data, production Operator operations, or booking.
 
 ## Security and operational considerations
 
@@ -66,7 +88,10 @@ Automated unit tests cover request validation and assertion verification.
 MongoDB owner-isolation integration tests and live deployment verification have
 not been run. Empty fields remain accepted because train-field requiredness was
 not approved. No uniqueness, schedule, fare, availability, or railway operating
-rules are inferred.
+rules are inferred. Catalog tests should verify station-only loading, dynamic
+station suggestions, free-form case-insensitive route filtering, and the public
+response field allowlist; MongoDB collation behavior requires database-backed
+verification.
 
 ## Consequences
 

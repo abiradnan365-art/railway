@@ -1,8 +1,8 @@
 # Project Context
 
-> **Status:** Review snapshot updated 12 December 2026. Steps 1–3 authentication and temporary dashboard/role-assignment demo are implemented. The owner separately authorized and implemented a limited Operator train demo: create a fictional train record and list only the current Operator's records through a Better Auth-protected BFF and the separate API. The remaining passenger MVP and production Operator management remain out of scope.
+> **Status:** Review snapshot updated 12 December 2026. Steps 1–3 authentication and temporary dashboard/role-assignment demo are implemented. The owner separately authorized and implemented a limited Operator train demo: create a fictional train record and list only the current Operator's records through a Better Auth-protected BFF and the separate API. The public journey catalog is additionally authorized to publish distinct station names from that demo collection and merge static fixtures with public summaries of case-insensitive route matches. `/search` uses those names as suggestions but accepts any typed station name; a visitor can select one displayed summary on-page only. The remaining passenger MVP and production Operator management remain out of scope.
 > **Authority:** The source documents under `docs/` remain authoritative. This file is a navigation and decision summary only; it does not replace, extend, or approve any requirement.
-> **Implementation:** Steps 1–3 authentication were authorized and implemented in `web/`. A temporary dashboard/role-assignment demo was authorized on 11 December 2026 (ADR-0021). A separate, non-MVP Operator train-record create/list demo was authorized on 12 December 2026 (ADR-0022). Operator editing/deletion, production management, the remaining passenger MVP, booking, payment, and production infrastructure remain unauthorized.
+> **Implementation:** Steps 1–3 authentication were authorized and implemented in `web/`. A temporary dashboard/role-assignment demo was authorized on 11 December 2026 (ADR-0021). A separate, non-MVP Operator train-record create/list demo was authorized on 12 December 2026 (ADR-0022); its route-matched public catalog projection was separately authorized on 12 December 2026. Operator editing/deletion, production management, the remaining passenger MVP, booking, payment, and production infrastructure remain unauthorized.
 
 ## 1. Product in one paragraph
 
@@ -104,8 +104,8 @@ Official Railway/Rail Sheba integration, live status/inventory, multi-train jour
 
 1. Browser loads the Next.js frontend.
 2. Frontend presents the search, results, passenger-details, review, and completion screens.
-3. Frontend can request the complete public, fictional train fixture catalog for an initial unfiltered count; the separate API also owns the public read-only journey-search operation.
-4. The catalog response is not filtered by the selected route/date and contains no schedules, fares, or availability. The API's future journey-search operation validates route/date requests and queries bundled fictional fixtures through a narrow journey-data-source boundary. The owner-authorized Operator exception separately stores fictional train records in MongoDB.
+3. Frontend can request the public catalog for station suggestions and an initial matching count. Suggestions combine static fixture endpoints with distinct origins/destinations from fictional Operator records in MongoDB; free-form typed names are accepted and route matching is case-insensitive. Journey date is not applied.
+4. The public catalog returns only `id`, `name`, `number`, `origin`, and `destination` for stored train matches, plus the distinct station names. It does not expose creator identity, schedules, fares, availability, status, or intermediate stops. A selected result remains in page state only; no journey, booking, passenger, or payment data is persisted.
 5. Browser keeps the selected journey and approved passenger values in memory only.
 6. Final review is informational; no booking command, database write, payment, or ticket is created.
 
@@ -121,10 +121,10 @@ Official Railway/Rail Sheba integration, live status/inventory, multi-train jour
 |---|---|---|
 | Language | TypeScript | Type safety across frontend, API, and shared contract vocabulary |
 | Frontend | Next.js App Router + React + shadcn/ui | Server-rendered/static shell, focused client components, accessible component ownership, performance fit |
-| API | Separate TypeScript API on Vercel | Owns search/fixtures and the separately authorized owner-scoped train demo endpoints; existing scaffold uses Express and MongoDB |
+| API | Separate TypeScript API on Vercel | Owns the public fixture-plus-demo-train catalog and the separately authorized owner-scoped train demo endpoints; existing scaffold uses Express and MongoDB |
 | Deployment | Two Vercel projects | Independent build, deploy, and rollback while avoiding microservices |
-| Data | Bundled version-controlled fictional fixtures | No persistence, no live source, deterministic demonstration |
-| Auth database | MongoDB | Steps 1–3 auth user/session records only; no journey/booking persistence |
+| Data | Bundled fictional fixtures plus fictional train demo records | No live source; public catalog reads distinct station names and a bounded field projection from the existing train demo collection |
+| Auth database | MongoDB | Steps 1–3 auth user/session records; no journey/booking persistence |
 | Database | MongoDB | Better Auth user/session records and the authorized fictional train demo collection; no journey/booking persistence |
 | Auth | Better Auth | Steps 1–3 signup/sign-in/sign-out, persistent MongoDB sessions, server-side `passenger` default, and role checks. Temporary role-assignment and owner-authorized Operator train create/list demos are non-MVP exceptions; no production management UI |
 | Future payment | SSLCOMMERZ Hosted Checkout | Preferred future gateway; no MVP calls, UI, callbacks, or simulation |
@@ -136,7 +136,7 @@ Exact runtime versions, Vercel Express adapter, package-manager policy, reposito
 
 ## 8. Data and booking transaction understanding
 
-**Journey flow:** there is no journey/booking database and no transaction. Availability is a static fixture value, explicitly not live inventory and not reservable. No booking, passenger, or payment data is persisted. Passenger details are browser-memory only, with the exact clearing lifecycle still open. Steps 1–3 auth stores Better Auth user/session records in MongoDB. The separate `trains` collection stores only fictional demo train records, with immutable `createdBy` derived from the verified Operator identity.
+**Journey flow:** there is no journey/booking database and no transaction. The public catalog supplies distinct station suggestions from fixture endpoints and fictional Operator train endpoints, and combines static fixtures with case-insensitive MongoDB route matches. Stored train results expose only `id`, `name`, `number`, `origin`, and `destination`. Availability remains fictional, not live inventory, and not reservable. No journey, booking, passenger, or payment data is persisted. Passenger details are browser-memory only, with the exact clearing lifecycle still open. Steps 1–3 auth stores Better Auth user/session records in MongoDB. Train records retain immutable `createdBy` derived from the verified Operator identity; that field is not public.
 
 **Future conceptual model:** MongoDB collections/documents for stations; versioned train services with embedded ordered stops; dated service instances with immutable stop snapshots; coach layouts; optional fare rules and availability aggregates; bookings with embedded ordered legs and immutable fare/schedule snapshots; optional separated passenger details; payment attempts; and conditional seat occupancy claims. Internal IDs are canonical; station names and train numbers are display attributes.
 
@@ -157,7 +157,7 @@ Exact runtime versions, Vercel Express adapter, package-manager policy, reposito
 
 ## 9. API and frontend responsibilities
 
-**API contract:** public `GET /api/v1/journeys/catalog` returns the complete static fictional train fixture set, unfiltered, for the search page's initial total count. Public `POST /api/v1/journeys/search` is defined for route/date-filtered results. Internal-BFF-only `GET` and `POST /api/v1/trains` support the owner-authorized non-MVP exception.
+**API contract:** public `GET /api/v1/journeys/catalog` returns distinct station suggestions and merges static fictional fixtures with public summaries of fictional MongoDB train records matching origin/destination case-insensitively; omitting both route filters returns suggestions only, and date is not applied. Public `POST /api/v1/journeys/search` remains defined over static fixtures for route/date-filtered results. Internal-BFF-only `GET` and `POST /api/v1/trains` support the owner-authorized non-MVP exception.
 
 - Journey search is public and read-only, with no passenger or payment data.
 - Train endpoints require a short-lived, HMAC-signed server-to-server assertion minted only after the web BFF verifies the Better Auth session and Operator role. The API derives `createdBy` from the assertion and filters every list by that owner.
@@ -184,19 +184,19 @@ Exact runtime versions, Vercel Express adapter, package-manager policy, reposito
 - Server-side validation, body-size limits, safe encoding, no-store, HTTPS, security headers/CSP review, dependency/secret scanning, and safe generic errors.
 - Rate limiting and global overload controls; trust client IP only from configured ingress.
 - Logs exclude passenger values, request/response bodies, credentials, cookies, and tokens.
-- Demo labels must remain visible at point of use; missing/corrupt fixtures fail closed.
+- Demo labels must remain visible at point of use; missing/corrupt fixtures or catalog storage failures fail closed.
 
 **Payment is not in the MVP.** No payment step, success simulation, card field, callback route, or provider credential exists. Future SSLCOMMERZ Hosted Checkout is only a preferred direction: server initiates checkout with a server-computed BDT amount; the passenger pays on the hosted page; IPNs and browser returns are untrusted; the server validates the transaction through the provider API; state transitions are idempotent; booking and payment states remain separate; refunds require a separately approved policy. Merchant onboarding, API version, callback authentication/signature, settlement, refund, and reconciliation remain unresolved.
 
 ## 11. Current development progress
 
 - **Documentation:** Stages 1–9 are present: discovery, requirements, architecture/ADRs, conceptual database, API/OpenAPI, UI/UX, security/threat model, planning/tests, and engineering standards.
-- **Application code:** the homepage, Steps 1–3 authentication, protected `/account`, admin-only `/admin`, temporary dashboard/role assignment, and Operator train form/BFF are implemented in `web/`. The separate Express/MongoDB API implements authenticated owner-scoped train create/list operations.
+- **Application code:** the homepage, Steps 1–3 authentication, protected `/account`, admin-only `/admin`, temporary dashboard/role assignment, and Operator train form/BFF are implemented in `web/`. The separate Express/MongoDB API implements authenticated owner-scoped train create/list operations and the public catalog's dynamic station list and minimal case-insensitive route lookup.
 - **Root configuration:** AGENTS instructions, a web package manifest/lockfile, `.env.example`, and local Git repositories exist. `.env.local` is ignored.
 - **Infrastructure:** no Vercel project, email provider, or payment merchant account has been created by the repository. Better Auth and MongoDB configuration exist for Steps 1–3 auth; the current `.env.local` points to local MongoDB, and no Atlas URI was available in the repository or environment. Atlas network access and production configuration remain external.
 - **Fixtures:** no approved fictional fixture set or station catalog has been produced.
-- **Readiness:** Steps 1–3 auth and the temporary dashboard/role-assignment demo were previously runtime-verified. The train exception passes API tests/typecheck/build, web lint/typecheck/build, and OpenAPI YAML parsing. MongoDB integration and Vercel deployment remain unverified; the remaining passenger MVP is not ready.
-- **Authorization:** Step 1 passenger signup was authorized 6 December 2026; Step 2 sign-in and Step 3 session/role enforcement were authorized 7 December 2026; the three-role model was set 9 December 2026; the temporary dashboard demo was authorized 11 December 2026 (ADR-0021); fictional train create/list with creator ownership was authorized 12 December 2026 (ADR-0022). The remaining passenger MVP and broader Operator system require separate explicit owner approval.
+- **Readiness:** Steps 1–3 auth and the temporary dashboard/role-assignment demo were previously runtime-verified. The Operator train demo and public catalog extension pass API tests/typecheck/build and web lint/typecheck/build. MongoDB integration and Vercel deployment remain unverified; the remaining passenger MVP is not ready.
+- **Authorization:** Step 1 passenger signup was authorized 6 December 2026; Step 2 sign-in and Step 3 session/role enforcement were authorized 7 December 2026; the three-role model was set 9 December 2026; the temporary dashboard demo was authorized 11 December 2026 (ADR-0021); fictional train create/list with creator ownership, public station suggestions, and a minimal route-match projection were authorized 12 December 2026 (ADR-0022). The remaining passenger MVP and broader Operator system require separate explicit owner approval.
 - **Plan:** M0 decisions/toolchain → M1 foundation → M2 search contract → M3 complete guest flow → M4 quality gates → M5 release candidate. Planning estimate is roughly 36.5 / 62 / 105 person-days (low/likely/high), about 13–15 working weeks for one engineer after decisions and authorization, excluding decision latency.
 
 ## 12. Documentation conflicts, outdated text, and gaps

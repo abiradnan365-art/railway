@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-Stage 8 test strategy updated for the approved two-project baseline and the separately owner-authorized non-MVP Operator train create/list demo (ADR-0022). The demo persists fictional train records in MongoDB with per-Operator ownership. This does not authorize the remaining passenger MVP, production management, booking, payment, or external integrations.
+Stage 8 test strategy updated for the approved two-project baseline, the separately owner-authorized non-MVP Operator train create/list demo (ADR-0022), and its public catalog station list and summary projection. The demo persists fictional train records in MongoDB with per-Operator ownership; the public catalog reads distinct route endpoint names and only route-matched summary fields. This does not authorize the remaining passenger MVP, production management, booking, payment, or external integrations.
 
 The passenger journey flow is a non-transactional demonstration over static fictional fixtures. It has a public, read-only search contract and ends at final review. Steps 1–3 authentication and a temporary role-assignment demo are implemented in the web application. The owner separately authorized Operator train create/list with owner isolation; no edit/delete, operational train management, or journey/booking data persistence is included. Email verification, password reset, production role management, transactional email, payment, booking concurrency, and webhooks remain future-only. No Redis or background-job infrastructure is in the MVP.
 
@@ -36,7 +36,15 @@ The passenger journey flow is a non-transactional demonstration over static fict
 - Verify BFF session/role denial for anonymous, passenger, and admin users; verify only an Operator can reach train operations.
 - Verify the API rejects invalid/tampered/expired/wrong-scope assertions and derives creator identity from the verified subject.
 - Verify request validation, content type, malformed JSON, body limits, and safe errors before any database operation.
+- Verify public catalog suggestions include static and MongoDB route endpoints; omitting both route filters returns suggestions only.
+- Verify free-form route matching is case-insensitive, combines static fixtures with matching Operator records, returns `no-store`, and excludes owner and operational fields.
 - Add/run isolated MongoDB integration tests before relying on database owner-isolation behavior in a deployed environment. No live Atlas integration or Vercel deployment verification has been performed.
+
+### Public journey summary selection (12 December 2026)
+
+- Confirm `/search` shows only the public train summary fields and labels each result as fictional demo data.
+- Confirm a visitor can select exactly one result by keyboard or pointer, receives a visible and announced selected state, and selection clears when the route changes or a new search starts.
+- Confirm the selection stays in page state only and triggers no booking, reservation, passenger-data, or persistence request.
 
 ## Test principles
 
