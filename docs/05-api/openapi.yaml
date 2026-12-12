@@ -31,6 +31,91 @@ tags:
   - name: Trains
     description: Owner-scoped fictional train demo records; internal BFF calls only.
 paths:
+  /journeys/catalog:
+    get:
+      operationId: getDemoTrainCatalog
+      tags:
+        - Journeys
+      summary: List all fictional train fixtures
+      description: >-
+        Returns the complete static fictional train catalog, without applying
+        route/date filters. Used by the search page to show the initial total
+        fixture count. This catalog is separate from Operator-created MongoDB
+        train records and contains no schedules, fares, or availability.
+      security: []
+      responses:
+        "200":
+          description: The complete fictional train fixture catalog.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+              description: Catalog responses must not be shared-cached.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - dataMode
+                  - totalCount
+                  - trains
+                properties:
+                  dataMode:
+                    type: string
+                    const: DEMONSTRATION
+                  totalCount:
+                    type: integer
+                    minimum: 0
+                    description: Must equal the number of records in trains.
+                  trains:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required:
+                        - id
+                        - name
+                        - number
+                        - origin
+                        - destination
+                      properties:
+                        id:
+                          type: string
+                        name:
+                          type: string
+                          description: Explicitly fictional demonstration name.
+                        number:
+                          type: string
+                          description: Fictional demo identifier, not a railway number.
+                        origin:
+                          type: string
+                        destination:
+                          type: string
+              example:
+                dataMode: DEMONSTRATION
+                totalCount: 3
+                trains:
+                  - id: demo-train-chattogram-01
+                    name: Fictional Coastal Demonstrator
+                    number: DEMO-CTG-01
+                    origin: Dhaka
+                    destination: Chattogram
+                  - id: demo-train-sylhet-01
+                    name: Fictional Valley Demonstrator
+                    number: DEMO-SYL-01
+                    origin: Dhaka
+                    destination: Sylhet
+                  - id: demo-train-rajshahi-01
+                    name: Fictional Northern Demonstrator
+                    number: DEMO-RAJ-01
+                    origin: Dhaka
+                    destination: Rajshahi
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /journeys/search:
     post:
       operationId: searchDemoJourneys

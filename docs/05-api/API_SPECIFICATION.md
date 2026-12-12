@@ -34,11 +34,18 @@ The API is deployed from a separate Vercel project. `/api/v1` is the logical con
 
 | Method and path | Purpose | MVP |
 |---|---|---|
+| `GET /api/v1/journeys/catalog` | Return the complete fictional train fixture catalog without applying route/date filters; used for the initial total-count display. | Included |
 | `POST /api/v1/journeys/search` | Search static fixtures by origin, destination, and travel date. | Included |
 | `GET /api/v1/trains` | List fictional train records created by the authenticated Operator. Internal BFF-to-API only. | Owner-authorized non-MVP exception |
 | `POST /api/v1/trains` | Create a fictional train record; creator is taken from the authenticated Operator identity. Internal BFF-to-API only. | Owner-authorized non-MVP exception |
 
 No endpoint is defined for account management, booking, seat holds, payment initiation, payment callbacks/IPN/webhooks, ticket issuance, cancellation, refunds, administrative data editing, or live Railway integration. Train update, individual-read, and delete operations remain future work and must use the same creator scope. The TypeScript API currently uses the existing Express/MongoDB scaffold; deployment/runtime adaptation and API public origin remain undecided.
+
+## `GET /api/v1/journeys/catalog`
+
+Returns the entire small fictional train fixture catalog with no request parameters or search filtering. The initial search-page interaction uses this response only to show the total number of fixture trains; it does not search by the selected origin, destination, or date. The catalog is static API data and is separate from MongoDB Operator-created train records. It contains only fictional display names, demo identifiers, and corridor endpoints—no schedules, fares, or availability.
+
+The response uses `Cache-Control: no-store` and contains `dataMode: "DEMONSTRATION"`, `totalCount`, and `trains`. `totalCount` must equal the number of records in `trains`. The endpoint is public and read-only; it does not expose Operator-created records or accept passenger or payment data.
 
 ## `POST /api/v1/journeys/search`
 

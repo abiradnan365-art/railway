@@ -8,7 +8,7 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test src/modules/train/train.validation.test.ts src/modules/train/train.routes.test.ts src/platform/internal-identity.test.ts"
+    "test": "node --import tsx --test src/modules/journey/journey.routes.test.ts src/modules/train/train.validation.test.ts src/modules/train/train.routes.test.ts src/platform/internal-identity.test.ts"
   },
   "keywords": [],
   "author": "",

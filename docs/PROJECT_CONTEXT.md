@@ -104,8 +104,8 @@ Official Railway/Rail Sheba integration, live status/inventory, multi-train jour
 
 1. Browser loads the Next.js frontend.
 2. Frontend presents the search, results, passenger-details, review, and completion screens.
-3. Frontend calls the separate API's single public read-only search operation.
-4. API validates the route/date request, queries bundled fictional fixtures through a narrow journey-data-source boundary, and returns demo-labelled results. The owner-authorized Operator exception also stores fictional train records in MongoDB.
+3. Frontend can request the complete public, fictional train fixture catalog for an initial unfiltered count; the separate API also owns the public read-only journey-search operation.
+4. The catalog response is not filtered by the selected route/date and contains no schedules, fares, or availability. The API's future journey-search operation validates route/date requests and queries bundled fictional fixtures through a narrow journey-data-source boundary. The owner-authorized Operator exception separately stores fictional train records in MongoDB.
 5. Browser keeps the selected journey and approved passenger values in memory only.
 6. Final review is informational; no booking command, database write, payment, or ticket is created.
 
@@ -157,7 +157,7 @@ Exact runtime versions, Vercel Express adapter, package-manager policy, reposito
 
 ## 9. API and frontend responsibilities
 
-**API contract:** public `POST /api/v1/journeys/search`, plus internal-BFF-only `GET` and `POST /api/v1/trains` for the owner-authorized non-MVP exception.
+**API contract:** public `GET /api/v1/journeys/catalog` returns the complete static fictional train fixture set, unfiltered, for the search page's initial total count. Public `POST /api/v1/journeys/search` is defined for route/date-filtered results. Internal-BFF-only `GET` and `POST /api/v1/trains` support the owner-authorized non-MVP exception.
 
 - Journey search is public and read-only, with no passenger or payment data.
 - Train endpoints require a short-lived, HMAC-signed server-to-server assertion minted only after the web BFF verifies the Better Auth session and Operator role. The API derives `createdBy` from the assertion and filters every list by that owner.
